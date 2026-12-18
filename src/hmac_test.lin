@@ -1,0 +1,326 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+fun RepeatByte(b: U8, count: I64) -> List[U8] {
+	let out: List[U8] = []
+	var i: I64 = 0
+	for i < count {
+		out.Push(b)
+		i += 1
+	}
+	out
+}
+
+fun RangeBytes(start: I64, endExclusive: I64) -> List[U8] {
+	let out: List[U8] = []
+	var v = start
+	for v < endExclusive {
+		out.Push(v as U8)
+		v += 1
+	}
+	out
+}
+
+fun MustHex(t: ^testing.Test, hex: String) -> List[U8] {
+	match HexToBytes(hex) {
+		.Ok(bytes) => bytes
+		.Err(e) => {
+			t.Fail(e)
+			let empty: List[U8] = []
+			empty
+		}
+	}
+}
+
+@Test
+fun TestByteAndHexUtilities(t: ^testing.Test) {
+	let emptyBytes: List[U8] = []
+	t.Equal(BytesToHex(emptyBytes), "")
+	let decEmpty = MustHex(t, "")
+	t.Equal(decEmpty.Len(), 0)
+
+	let raw: List[U8] = [0x00 as U8, 0xff as U8, 0xaa as U8, 0xdd as U8]
+	t.Equal(BytesToHex(raw), "00ffaadd")
+	let decMixed = MustHex(t, "00FfAaDd")
+	t.Assert(EqualBytes(raw, decMixed), "mixed-case hex must decode identically")
+
+	let roundTrip = BytesToString(StringToBytes("lin-hmac-0.1.0"))
+	t.Equal(roundTrip, "lin-hmac-0.1.0")
+
+	if let .Ok(_) = HexToBytes("abc") {
+		t.Fail("expected error on odd-length hex string")
+	}
+	if let .Ok(_) = HexToBytes("00gg") {
+		t.Fail("expected error on invalid hex character")
+	}
+
+	// Non-UTF8 & embedded-NUL raw byte hashing
+	t.Equal(BytesToHex(Sha256Bytes(raw)), "0bd81d1c06841cd451782391ffb59272b5a52abcfb6aa6d42d16896959484c8e")
+	t.Equal(BytesToHex(Sha384Bytes(raw)), "4b309c275a5057fa0bb32ac4e1a199bc264856c8f108ee80552fc9289581a3323ee9481c67eb230bf04a8ff671d05520")
+	t.Equal(BytesToHex(Sha512Bytes(raw)), "42e63c02ab48449b7b883ac7dd7008cab5f5fded4a878ff5531282dd337e0b64a962a0b0e89619fe2a6cf33506929e7cc1b67b990c163274e66256da66ea4c5c")
+}
+
+@Test
+fun TestFips180Sha256Sha384Sha512Vectors(t: ^testing.Test) {
+	// Empty string ""
+	t.Equal(Sha256("").Len(), 32)
+	t.Equal(Sha384("").Len(), 48)
+	t.Equal(Sha512("").Len(), 64)
+	t.Equal(Sha256Hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+	t.Equal(Sha384Hex(""), "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b")
+	t.Equal(Sha512Hex(""), "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e")
+
+	// "abc" (1-block)
+	t.Equal(Sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+	t.Equal(Sha384Hex("abc"), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7")
+	t.Equal(Sha512Hex("abc"), "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f")
+
+	// 56-byte message (2-block boundary for SHA-256)
+	let m56 = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+	t.Equal(Sha256Hex(m56), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+	t.Equal(Sha384Hex(m56), "3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b")
+	t.Equal(Sha512Hex(m56), "204a8fc6dda82f0a0ced7beb8e08a41657c16ef468b228a8279be331a703c33596fd15c13b1b07f9aa1d3bea57789ca031ad85c7a71dd70354ec631238ca3445")
+
+	// 112-byte message (critical 2-block boundary for SHA-384 & SHA-512)
+	let m112 = "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+	t.Equal(m112.Len(), 112)
+	t.Equal(Sha256Hex(m112), "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1")
+	t.Equal(Sha384Hex(m112), "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039")
+	t.Equal(Sha512Hex(m112), "8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909")
+}
+
+@Test
+fun TestRfc4231HmacVectors(t: ^testing.Test) {
+	// RFC 4231 Test Case 1: 20-byte 0x0b key, "Hi There"
+	let k1 = RepeatByte(0x0b as U8, 20)
+	let d1 = StringToBytes("Hi There")
+	t.Equal(BytesToHex(HmacSha256Bytes(k1, d1)), "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7")
+	t.Equal(BytesToHex(HmacSha384Bytes(k1, d1)), "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6")
+	t.Equal(BytesToHex(HmacSha512Bytes(k1, d1)), "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854")
+
+	// RFC 4231 Test Case 2: "Jefe", "what do ya want for nothing?"
+	t.Equal(HmacSha256Hex("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+	t.Equal(HmacSha384Hex("Jefe", "what do ya want for nothing?"), "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649")
+	t.Equal(HmacSha512Hex("Jefe", "what do ya want for nothing?"), "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737")
+
+	// RFC 4231 Test Case 3: 20-byte 0xaa key, 50-byte 0xdd data (non-UTF8 binary)
+	let k3 = RepeatByte(0xaa as U8, 20)
+	let d3 = RepeatByte(0xdd as U8, 50)
+	t.Equal(BytesToHex(HmacSha256Bytes(k3, d3)), "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe")
+	t.Equal(BytesToHex(HmacSha384Bytes(k3, d3)), "88062608d3e6ad8a0aa2ace014c8a86f0aa635d947ac9febe83ef4e55966144b2a5ab39dc13814b94e3ab6e101a34f27")
+	t.Equal(BytesToHex(HmacSha512Bytes(k3, d3)), "fa73b0089d56a284efb0f0756c890be9b1b5dbdd8ee81a3655f83e33b2279d39bf3e848279a722c806b485a47e67c807b946a337bee8942674278859e13292fb")
+
+	// RFC 4231 Test Case 4: 25-byte 0102..19 key, 50-byte 0xcd data
+	let k4 = MustHex(t, "0102030405060708090a0b0c0d0e0f10111213141516171819")
+	let d4 = RepeatByte(0xcd as U8, 50)
+	t.Equal(BytesToHex(HmacSha256Bytes(k4, d4)), "82558a389a443c0ea4cc819899f2083a85f0faa3e578f8077a2e3ff46729665b")
+	t.Equal(BytesToHex(HmacSha384Bytes(k4, d4)), "3e8a69b7783c25851933ab6290af6ca77a9981480850009cc5577c6e1f573b4e6801dd23c4a7d679ccf8a386c674cffb")
+	t.Equal(BytesToHex(HmacSha512Bytes(k4, d4)), "b0ba465637458c6990e5a8c5f61d4af7e576d97ff94b872de76f8050361ee3dba91ca5c11aa25eb4d679275cc5788063a5f19741120c4f2de2adebeb10a298dd")
+
+	// RFC 4231 Test Case 5: 20-byte 0x0c key, "Test With Truncation"
+	let k5 = RepeatByte(0x0c as U8, 20)
+	let d5 = StringToBytes("Test With Truncation")
+	t.Equal(BytesToHex(HmacSha256Bytes(k5, d5)), "a3b6167473100ee06e0c796c2955552bfa6f7c0a6a8aef8b93f860aab0cd20c5")
+	t.Equal(BytesToHex(HmacSha384Bytes(k5, d5)), "3abf34c3503b2a23a46efc619baef897f4c8e42c934ce55ccbae9740fcbc1af4ca62269e2a37cd88ba926341efe4aeea")
+	t.Equal(BytesToHex(HmacSha512Bytes(k5, d5)), "415fad6271580a531d4179bc891d87a650188707922a4fbb36663a1eb16da008711c5b50ddd0fc235084eb9d3364a1454fb2ef67cd1d29fe6773068ea266e96b")
+
+	// RFC 4231 Test Case 6: 131-byte 0xaa key (> 128-byte SHA-512 block size!)
+	let k6 = RepeatByte(0xaa as U8, 131)
+	let d6 = StringToBytes("Test Using Larger Than Block-Size Key - Hash Key First")
+	t.Equal(BytesToHex(HmacSha256Bytes(k6, d6)), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54")
+	t.Equal(BytesToHex(HmacSha384Bytes(k6, d6)), "4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c60c2ef6ab4030fe8296248df163f44952")
+	t.Equal(BytesToHex(HmacSha512Bytes(k6, d6)), "80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598")
+
+	// RFC 4231 Test Case 7: 131-byte 0xaa key + 152-byte data (> block size for both key & data)
+	let k7 = RepeatByte(0xaa as U8, 131)
+	let d7 = StringToBytes("This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm.")
+	t.Equal(BytesToHex(HmacSha256Bytes(k7, d7)), "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2")
+	t.Equal(BytesToHex(HmacSha384Bytes(k7, d7)), "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e")
+	t.Equal(BytesToHex(HmacSha512Bytes(k7, d7)), "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58")
+
+	// 80-byte key boundary (64 < 80 <= 128: hashed for SHA-256, zero-padded without hashing for SHA-384/512)
+	let k80 = RepeatByte(0xaa as U8, 80)
+	let d80 = StringToBytes("Key larger than SHA-256 block but within SHA-512 block")
+	t.Equal(BytesToHex(HmacSha256Bytes(k80, d80)), "0b373f65311d03ac1c016e6ab3416e6ca9139aae212a5c1425cc414148fa4e4a")
+	t.Equal(BytesToHex(HmacSha384Bytes(k80, d80)), "ad4f4dab3473e8a120bd43dbe2d7e975b5293ca2803aa9582be547b499869665b2e31375b7c29cf75f7a581b16e3fea9")
+	t.Equal(BytesToHex(HmacSha512Bytes(k80, d80)), "12c1c1045af004e4b79682b0076716e64eb6ea368fb2e0cad07ac3b2013cee7e446947329fa3dc87dd69b622f70dfd1a888fc38966c6519a954eb55ef8bb53dc")
+}
+
+@Test
+fun TestConstantTimeComparisonAndVerify(t: ^testing.Test) {
+	let e1: List[U8] = []
+	let e2: List[U8] = []
+	t.Assert(EqualBytes(e1, e2), "empty byte lists must compare equal")
+
+	let a: List[U8] = [1 as U8, 2 as U8, 3 as U8, 4 as U8]
+	let b: List[U8] = [1 as U8, 2 as U8, 3 as U8, 4 as U8]
+	let c: List[U8] = [1 as U8, 2 as U8, 3 as U8, 5 as U8]
+	let short: List[U8] = [1 as U8, 2 as U8, 3 as U8]
+	t.Assert(EqualBytes(a, b), "identical slices must match")
+	t.Assert(!EqualBytes(a, c), "last-byte mismatch must fail")
+	t.Assert(!EqualBytes(a, short), "different-length slices must fail")
+
+	let mac256 = HmacSha256("Jefe", "what do ya want for nothing?")
+	let mac384 = HmacSha384("Jefe", "what do ya want for nothing?")
+	let mac512 = HmacSha512("Jefe", "what do ya want for nothing?")
+
+	t.Assert(VerifySha256("Jefe", "what do ya want for nothing?", mac256), "valid SHA-256 MAC must verify")
+	t.Assert(VerifySha384("Jefe", "what do ya want for nothing?", mac384), "valid SHA-384 MAC must verify")
+	t.Assert(VerifySha512("Jefe", "what do ya want for nothing?", mac512), "valid SHA-512 MAC must verify")
+
+	t.Assert(!VerifySha256("WrongKey", "what do ya want for nothing?", mac256), "wrong key must fail SHA-256")
+	t.Assert(!VerifySha512("Jefe", "tampered message", mac512), "tampered message must fail SHA-512")
+
+	// Flip 1 bit in final byte of mac256 and mac512
+	let bad256: List[U8] = []
+	for x in mac256 {
+		bad256.Push(x)
+	}
+	bad256.Set(31, bad256[31] ^ 1 as U8)
+	t.Assert(!VerifySha256("Jefe", "what do ya want for nothing?", bad256), "1-bit flip in SHA-256 MAC must fail")
+
+	let bad512: List[U8] = []
+	for x in mac512 {
+		bad512.Push(x)
+	}
+	bad512.Set(63, bad512[63] ^ 1 as U8)
+	t.Assert(!VerifySha512("Jefe", "what do ya want for nothing?", bad512), "1-bit flip in SHA-512 MAC must fail")
+}
+
+@Test
+fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
+	// RFC 5869 Appendix A.1 Test Case 1 (Basic test case with SHA-256 + SHA-384/512)
+	let ikm1 = RepeatByte(0x0b as U8, 22)
+	let salt1 = MustHex(t, "000102030405060708090a0b0c")
+	let info1 = MustHex(t, "f0f1f2f3f4f5f6f7f8f9")
+
+	let prk1_256 = HkdfExtractSha256(salt1, ikm1)
+	t.Equal(BytesToHex(prk1_256), "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5")
+	let okm1_256 = match HkdfSha256(ikm1, salt1, info1, 42) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let empty: List[U8] = []
+			empty
+		}
+	}
+	t.Equal(BytesToHex(okm1_256), "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865")
+
+	let prk1_384 = HkdfExtractSha384(salt1, ikm1)
+	t.Equal(BytesToHex(prk1_384), "704b39990779ce1dc548052c7dc39f303570dd13fb39f7acc564680bef80e8dec70ee9a7e1f3e293ef68eceb072a5ade")
+	let okm1_384 = match HkdfSha384(ikm1, salt1, info1, 42) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let empty: List[U8] = []
+			empty
+		}
+	}
+	t.Equal(BytesToHex(okm1_384), "9b5097a86038b805309076a44b3a9f38063e25b516dcbf369f394cfab43685f748b6457763e4f0204fc5")
+
+	let prk1_512 = HkdfExtractSha512(salt1, ikm1)
+	t.Equal(BytesToHex(prk1_512), "665799823737ded04a88e47e54a5890bb2c3d247c7a4254a8e61350723590a26c36238127d8661b88cf80ef802d57e2f7cebcf1e00e083848be19929c61b4237")
+	let okm1_512 = match HkdfSha512(ikm1, salt1, info1, 42) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let empty: List[U8] = []
+			empty
+		}
+	}
+	t.Equal(BytesToHex(okm1_512), "832390086cda71fb47625bb5ceb168e4c8e26a1a16ed34d9fc7fe92c1481579338da362cb8d9f925d7cb")
+
+	// RFC 5869 Appendix A.2 Test Case 2 (Longer 80-byte inputs and 82-byte output)
+	let ikm2 = RangeBytes(0x00, 0x50)
+	let salt2 = RangeBytes(0x60, 0xb0)
+	let info2 = RangeBytes(0xb0, 0x100)
+	let prk2_256 = HkdfExtractSha256(salt2, ikm2)
+	t.Equal(BytesToHex(prk2_256), "06a6b88c5853361a06104c9ceb35b45cef760014904671014a193f40c15fc244")
+	let okm2_256 = match HkdfExpandSha256(prk2_256, info2, 82) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let empty: List[U8] = []
+			empty
+		}
+	}
+	t.Equal(BytesToHex(okm2_256), "b11e398dc80327a1c8e7f78c596a49344f012eda2d4efad8a050cc4c19afa97c59045a99cac7827271cb41c65e590e09da3275600c2f09b8367793a9aca3db71cc30c58179ec3e87c14c01d5c1f3434f1d87")
+
+	let prk2_512 = HkdfExtractSha512(salt2, ikm2)
+	t.Equal(BytesToHex(prk2_512), "35672542907d4e142c00e84499e74e1de08be86535f924e022804ad775dde27ec86cd1e5b7d178c74489bdbeb30712beb82d4f97416c5a94ea81ebdf3e629e4a")
+	let okm2_512 = match HkdfExpandSha512(prk2_512, info2, 82) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let empty: List[U8] = []
+			empty
+		}
+	}
+	t.Equal(BytesToHex(okm2_512), "ce6c97192805b346e6161e821ed165673b84f400a2b514b2fe23d84cd189ddf1b695b48cbd1c8388441137b3ce28f16aa64ba33ba466b24df6cfcb021ecff235f6a2056ce3af1de44d572097a8505d9e7a93")
+
+	// RFC 5869 Appendix A.3 Test Case 3 (Zero-length salt and zero-length info)
+	let empty: List[U8] = []
+	let prk3_256 = HkdfExtractSha256(empty, ikm1)
+	t.Equal(BytesToHex(prk3_256), "19ef24a32c717b167f33a91d6f648bdf96596776afdb6377ac434c1c293ccb04")
+	let okm3_256 = match HkdfSha256(ikm1, empty, empty, 42) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let fallback: List[U8] = []
+			fallback
+		}
+	}
+	t.Equal(BytesToHex(okm3_256), "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8")
+
+	let prk3_512 = HkdfExtractSha512(empty, ikm1)
+	t.Equal(BytesToHex(prk3_512), "fd200c4987ac491313bd4a2a13287121247239e11c9ef82802044b66ef357e5b194498d0682611382348572a7b1611de54764094286320578a863f36562b0df6")
+	let okm3_512 = match HkdfSha512(ikm1, empty, empty, 42) {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e)
+			let fallback: List[U8] = []
+			fallback
+		}
+	}
+	t.Equal(BytesToHex(okm3_512), "f5fa02b18298a72a8c23898a8703472c6eb179dc204c03425c970e3b164bf90fff22d04836d0e2343bac")
+
+	// Boundary checks: length == 0, length == 255 * HashLen, and error conditions
+	if let .Ok(zeroOkm) = HkdfExpandSha256(prk1_256, info1, 0) {
+		t.Equal(zeroOkm.Len(), 0)
+	} else {
+		t.Fail("length 0 must succeed with empty OKM")
+	}
+	if let .Ok(maxOkm256) = HkdfExpandSha256(prk1_256, empty, 255 * 32) {
+		t.Equal(maxOkm256.Len(), 8160)
+	} else {
+		t.Fail("max length 255*32 must succeed for SHA-256")
+	}
+
+	if let .Ok(_) = HkdfExpandSha256(RepeatByte(0x01 as U8, 31), empty, 32) {
+		t.Fail("expected error when SHA-256 PRK < 32 bytes")
+	}
+	if let .Ok(_) = HkdfExpandSha256(prk1_256, empty, -1) {
+		t.Fail("expected error on negative output length")
+	}
+	if let .Ok(_) = HkdfExpandSha256(prk1_256, empty, 255 * 32 + 1) {
+		t.Fail("expected error when SHA-256 output length > 255*32")
+	}
+
+	if let .Ok(_) = HkdfExpandSha384(RepeatByte(0x01 as U8, 47), empty, 48) {
+		t.Fail("expected error when SHA-384 PRK < 48 bytes")
+	}
+	if let .Ok(_) = HkdfExpandSha384(prk1_384, empty, 255 * 48 + 1) {
+		t.Fail("expected error when SHA-384 output length > 255*48")
+	}
+
+	if let .Ok(_) = HkdfExpandSha512(RepeatByte(0x01 as U8, 63), empty, 64) {
+		t.Fail("expected error when SHA-512 PRK < 64 bytes")
+	}
+	if let .Ok(_) = HkdfExpandSha512(prk1_512, empty, -5) {
+		t.Fail("expected error on negative SHA-512 output length")
+	}
+	if let .Ok(_) = HkdfExpandSha512(prk1_512, empty, 255 * 64 + 1) {
+		t.Fail("expected error when SHA-512 output length > 255*64")
+	}
+}
