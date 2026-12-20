@@ -1,6 +1,6 @@
 [package]
 name = "hmac"
-version = "0.1.1"
+version = "0.1.2"
 lin = ">=0.19.1"
 entry = "src"
 description = "Pure-Lin SHA-512, SHA-384, HMAC (SHA-256/384/512), constant-time verification, and HKDF key derivation."
