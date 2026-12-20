@@ -324,3 +324,71 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 		t.Fail("expected error when SHA-512 output length > 255*64")
 	}
 }
+
+@Test
+fun TestGenericHmacAndStreamingHasher(t: ^testing.Test) {
+	let algs: List[HmacAlg] = [.Sha256, .Sha384, .Sha512]
+	let key = StringToBytes("Jefe")
+	let msg = StringToBytes("what do ya want for nothing?")
+	let expected: List[String] = ["5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649", "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"]
+	var ai: I64 = 0
+	for ai < 3 {
+		let alg = algs[ai]
+		t.Equal(alg.DigestLen(), if ai == 0 {
+			32
+		} else if ai == 1 {
+			48
+		} else {
+			64
+		})
+		t.Equal(alg.BlockSize(), if ai == 0 { 64 } else { 128 })
+		t.Equal(BytesToHex(Hmac(alg, key, msg)), expected[ai])
+
+		// Streaming Update in odd-sized chunks and non-destructive Finalize
+		var h = HmacHasher.New(alg, key)
+		var off: I64 = 0
+		for off < msg.Len() {
+			let end = if off + 5 < msg.Len() { off + 5 } else { msg.Len() }
+			let chunk: List[U8] = []
+			var k = off
+			for k < end {
+				chunk.Push(msg[k])
+				k += 1
+			}
+			h.Update(chunk)
+			off = end
+		}
+		t.Equal(BytesToHex(h.Finalize()), expected[ai])
+		t.Equal(BytesToHex(h.Finalize()), expected[ai])
+
+		// UpdateString matches byte update
+		var hs = HmacHasher.New(alg, key)
+		hs.UpdateString("what do ya want for nothing?")
+		t.Equal(BytesToHex(hs.Finalize()), expected[ai])
+
+		// Long key > block size and block-boundary message lengths
+		let longKey = RepeatByte(0xaa as U8, 131)
+		let sizes: List[I64] = [0, 55, 56, 63, 64, 65, 127, 128, 129, 256]
+		var si: I64 = 0
+		for si < sizes.Len() {
+			let m = RepeatByte(0x61 as U8, sizes[si])
+			let oneShot = Hmac(alg, longKey, m)
+			var stream = HmacHasher.New(alg, longKey)
+			var p: I64 = 0
+			for p < m.Len() {
+				let end = if p + 13 < m.Len() { p + 13 } else { m.Len() }
+				let part: List[U8] = []
+				var q = p
+				for q < end {
+					part.Push(m[q])
+					q += 1
+				}
+				stream.Update(part)
+				p = end
+			}
+			t.Assert(EqualBytes(stream.Finalize(), oneShot), "streaming HMAC mismatch at size ${sizes[si]}")
+			si += 1
+		}
+		ai += 1
+	}
+}

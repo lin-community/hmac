@@ -8,7 +8,18 @@ Pure-Lin SHA-512, SHA-384, SHA-256 (byte-safe), HMAC (RFC 2104 / RFC 4231), cons
 - **RFC 2104 / RFC 4231 HMAC**: `HmacSha256`, `HmacSha384`, `HmacSha512` (both `List[U8]` and `String` / `*Hex` variants) with proper 64-byte (SHA-256) and 128-byte (SHA-384/512) block handling.
 - **Constant-Time Verification**: `EqualBytes`, `VerifySha256`, `VerifySha384`, `VerifySha512` (and `*Bytes` variants) without early-exit timing leaks.
 - **RFC 5869 HKDF Key Derivation**: `HkdfExtractSha256` / `HkdfExpandSha256` / `HkdfSha256` (plus SHA-384 and SHA-512 suites) with full PRK and output-length validation.
+- **Unified & Streaming HMAC API**: `Hmac(alg, key, msg)` for `HmacAlg.Sha256` / `.Sha384` / `.Sha512`, plus `HmacHasher` (`New`, `Update`, `UpdateString`, non-destructive `Finalize`) for streaming large messages without copying the full payload.
 - **Byte & Hex Helpers**: `StringToBytes`, `BytesToString`, `BytesToHex`, `HexToBytes`.
+
+## API Overview
+
+- `Sha256Bytes` / `Sha384Bytes` / `Sha512Bytes`, `Sha256` / `Sha384` / `Sha512`, `Sha256Hex` / `Sha384Hex` / `Sha512Hex`
+- `Hmac(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8]` and `HmacHasher` (`New`, `Update`, `UpdateString`, `Finalize`)
+- `HmacSha256` / `HmacSha384` / `HmacSha512` (`Bytes`, `String`, `Hex` variants) and `VerifySha256` / `VerifySha384` / `VerifySha512`
+- `HkdfExtractSha*` / `HkdfExpandSha*` / `HkdfSha*` for SHA-256/384/512
+- `EqualBytes`, `StringToBytes`, `BytesToString`, `BytesToHex`, `HexToBytes`
+
+Run `lin fmt --check`, `lin check --deny-warnings`, `lin test --no-cache`, and `lin bench` locally.
 
 ## Installation
 

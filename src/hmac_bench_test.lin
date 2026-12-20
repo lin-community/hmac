@@ -1,0 +1,78 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+fun HmacBenchPayload(n: I64) -> List[U8] {
+	let out: List[U8] = []
+	var i: I64 = 0
+	for i < n {
+		out.Push((i * 41 + 17 & 0xFF) as U8)
+		i += 1
+	}
+	out
+}
+
+@Bench
+fun BenchSha256Bytes_1KB(b: ^testing.Bench) {
+	let data = HmacBenchPayload(1024)
+	b.SetBytes(1024)
+	b.Iter(() => { b.Keep(Sha256Bytes(data)) })
+}
+
+@Bench
+fun BenchSha512Bytes_1KB(b: ^testing.Bench) {
+	let data = HmacBenchPayload(1024)
+	b.SetBytes(1024)
+	b.Iter(() => { b.Keep(Sha512Bytes(data)) })
+}
+
+@Bench
+fun BenchHmacSha256_1KB(b: ^testing.Bench) {
+	let key = HmacBenchPayload(32)
+	let msg = HmacBenchPayload(1024)
+	b.SetBytes(1024)
+	b.Iter(() => { b.Keep(HmacSha256Bytes(key, msg)) })
+}
+
+@Bench
+fun BenchHmacSha512_1KB(b: ^testing.Bench) {
+	let key = HmacBenchPayload(32)
+	let msg = HmacBenchPayload(1024)
+	b.SetBytes(1024)
+	b.Iter(() => { b.Keep(HmacSha512Bytes(key, msg)) })
+}
+
+@Bench
+fun BenchHmacHasherStreaming_1KB(b: ^testing.Bench) {
+	let key = HmacBenchPayload(32)
+	let msg = HmacBenchPayload(1024)
+	b.SetBytes(1024)
+	b.Iter(() => {
+		var h = HmacHasher.New(.Sha256, key)
+		var off: I64 = 0
+		for off < msg.Len() {
+			let end = if off + 64 < msg.Len() { off + 64 } else { msg.Len() }
+			h.Update(HmacBenchSub(msg, off, end))
+			off = end
+		}
+		b.Keep(h.Finalize())
+	})
+}
+
+fun HmacBenchSub(src: List[U8], start: I64, end: I64) -> List[U8] {
+	let out: List[U8] = []
+	var i = start
+	for i < end {
+		out.Push(src[i])
+		i += 1
+	}
+	out
+}
+
+@Bench
+fun BenchHkdfSha256_64B(b: ^testing.Bench) {
+	let ikm = HmacBenchPayload(32)
+	let salt = HmacBenchPayload(16)
+	let info = HmacBenchPayload(16)
+	b.Iter(() => { b.Keep(HkdfSha256(ikm, salt, info, 64)) })
+}
