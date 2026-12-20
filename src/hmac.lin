@@ -640,7 +640,7 @@ def HmacHasher {
 			opad.Push(kPrime[i] ^ HMAC_OPAD_BYTE)
 			i += 1
 		}
-		match alg {
+		let hasher = match alg {
 			.Sha256 => {
 				var inner = Sha256StateNew()
 				Sha256Update(var inner, ipad)
@@ -681,6 +681,19 @@ def HmacHasher {
 				}
 			}
 		}
+		// Clear key-derived pads now that the initial hash states have absorbed them.
+		var zi: I64 = 0
+		for zi < blockSize {
+			kPrime.Set(zi, 0 as U8)
+			zi += 1
+		}
+		zi = 0
+		for zi < ipad.Len() {
+			ipad.Set(zi, 0 as U8)
+			opad.Set(zi, 0 as U8)
+			zi += 1
+		}
+		hasher
 	}
 
 	/// Feeds raw message bytes into the HMAC state.
