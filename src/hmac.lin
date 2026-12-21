@@ -296,6 +296,43 @@ pub fun Sha256Bytes(data: List[U8]) -> List[U8] {
 	Sha256Finalize(st)
 }
 
+/// Streaming FIPS 180-4 SHA-256 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Sha256Hasher {
+	state: Sha256State
+}
+
+def Sha256Hasher {
+	/// Creates a new SHA-256 streaming hasher.
+	pub fun New() -> Sha256Hasher {
+		Sha256Hasher{ state: Sha256StateNew() }
+	}
+
+	/// Resets this hasher back to its initial state.
+	pub fun Reset(var self) {
+		self.state = Sha256StateNew()
+	}
+
+	/// Feeds raw bytes into the SHA-256 state.
+	pub fun Update(var self, data: List[U8]) {
+		Sha256Update(var self.state, data)
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the SHA-256 state.
+	pub fun UpdateString(var self, s: String) {
+		Sha256UpdateString(var self.state, s)
+	}
+
+	/// Computes the 32-byte SHA-256 digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		Sha256Finalize(self.state)
+	}
+
+	/// Computes the lowercase 64-character hex SHA-256 digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(Sha256Finalize(self.state))
+	}
+}
+
 // ============================================================================
 // Streaming SHA-384 / SHA-512
 // ============================================================================
@@ -528,6 +565,80 @@ fun Sha512Finalize(stIn: Sha512State) -> List[U8] {
 		idx += 1
 	}
 	out
+}
+
+/// Streaming FIPS 180-4 SHA-384 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Sha384Hasher {
+	state: Sha512State
+}
+
+def Sha384Hasher {
+	/// Creates a new SHA-384 streaming hasher.
+	pub fun New() -> Sha384Hasher {
+		Sha384Hasher{ state: Sha512StateNew(true) }
+	}
+
+	/// Resets this hasher back to its initial state.
+	pub fun Reset(var self) {
+		self.state = Sha512StateNew(true)
+	}
+
+	/// Feeds raw bytes into the SHA-384 state.
+	pub fun Update(var self, data: List[U8]) {
+		Sha512Update(var self.state, data)
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the SHA-384 state.
+	pub fun UpdateString(var self, s: String) {
+		Sha512UpdateString(var self.state, s)
+	}
+
+	/// Computes the 48-byte SHA-384 digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		Sha512Finalize(self.state)
+	}
+
+	/// Computes the lowercase 96-character hex SHA-384 digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(Sha512Finalize(self.state))
+	}
+}
+
+/// Streaming FIPS 180-4 SHA-512 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Sha512Hasher {
+	state: Sha512State
+}
+
+def Sha512Hasher {
+	/// Creates a new SHA-512 streaming hasher.
+	pub fun New() -> Sha512Hasher {
+		Sha512Hasher{ state: Sha512StateNew(false) }
+	}
+
+	/// Resets this hasher back to its initial state.
+	pub fun Reset(var self) {
+		self.state = Sha512StateNew(false)
+	}
+
+	/// Feeds raw bytes into the SHA-512 state.
+	pub fun Update(var self, data: List[U8]) {
+		Sha512Update(var self.state, data)
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the SHA-512 state.
+	pub fun UpdateString(var self, s: String) {
+		Sha512UpdateString(var self.state, s)
+	}
+
+	/// Computes the 64-byte SHA-512 digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		Sha512Finalize(self.state)
+	}
+
+	/// Computes the lowercase 128-character hex SHA-512 digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(Sha512Finalize(self.state))
+	}
 }
 
 fun HashDigestBytes(alg: HmacAlg, data: List[U8]) -> List[U8] {

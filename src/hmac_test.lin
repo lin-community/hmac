@@ -418,3 +418,293 @@ fun TestHashPaddingBoundaries(t: ^testing.Test) {
 		si += 1
 	}
 }
+
+fun SliceBytes(data: List[U8], start: I64, endExclusive: I64) -> List[U8] {
+	let out: List[U8] = []
+	var i = start
+	for i < endExclusive {
+		out.Push(data[i])
+		i += 1
+	}
+	out
+}
+
+@Test
+fun TestStreamingSha2NistVectors(t: ^testing.Test) {
+	let messages: List[String] = ["", "abc", "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"]
+	let exp256: List[String] = ["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"]
+	let exp384: List[String] = ["38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b", "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7", "3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b", "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039"]
+	let exp512: List[String] = ["cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e", "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f", "204a8fc6dda82f0a0ced7beb8e08a41657c16ef468b228a8279be331a703c33596fd15c13b1b07f9aa1d3bea57789ca031ad85c7a71dd70354ec631238ca3445", "8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909"]
+
+	var mi: I64 = 0
+	for mi < messages.Len() {
+		let msg = messages[mi]
+
+		// String streaming API (UpdateString / Finalize / FinalizeHex)
+		var h256 = Sha256Hasher.New()
+		h256.UpdateString(msg)
+		t.Equal(h256.FinalizeHex(), exp256[mi])
+		t.Equal(h256.FinalizeHex(), exp256[mi])
+		t.Equal(h256.Finalize().Len(), 32)
+		t.Equal(BytesToHex(h256.Finalize()), exp256[mi])
+
+		var h384 = Sha384Hasher.New()
+		h384.UpdateString(msg)
+		t.Equal(h384.FinalizeHex(), exp384[mi])
+		t.Equal(h384.FinalizeHex(), exp384[mi])
+		t.Equal(h384.Finalize().Len(), 48)
+
+		var h512 = Sha512Hasher.New()
+		h512.UpdateString(msg)
+		t.Equal(h512.FinalizeHex(), exp512[mi])
+		t.Equal(h512.FinalizeHex(), exp512[mi])
+		t.Equal(h512.Finalize().Len(), 64)
+
+		// Raw byte streaming API and parity with existing one-shots
+		let bytes = StringToBytes(msg)
+		var b256 = Sha256Hasher.New()
+		b256.Update(bytes)
+		t.Equal(b256.FinalizeHex(), exp256[mi])
+		t.Equal(b256.FinalizeHex(), BytesToHex(Sha256Bytes(bytes)))
+		var b384 = Sha384Hasher.New()
+		b384.Update(bytes)
+		t.Equal(b384.FinalizeHex(), exp384[mi])
+		t.Equal(b384.FinalizeHex(), BytesToHex(Sha384Bytes(bytes)))
+		var b512 = Sha512Hasher.New()
+		b512.Update(bytes)
+		t.Equal(b512.FinalizeHex(), exp512[mi])
+		t.Equal(b512.FinalizeHex(), BytesToHex(Sha512Bytes(bytes)))
+
+		mi += 1
+	}
+
+	// NIST 1,000,000 'a' multi-block vectors streamed in 1000-byte chunks
+	let chunkA = RepeatByte(b'a', 1000)
+	var l256 = Sha256Hasher.New()
+	var l384 = Sha384Hasher.New()
+	var l512 = Sha512Hasher.New()
+	var rep: I64 = 0
+	for rep < 1000 {
+		l256.Update(chunkA)
+		l384.Update(chunkA)
+		l512.Update(chunkA)
+		rep += 1
+	}
+	t.Equal(l256.FinalizeHex(), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0")
+	t.Equal(l384.FinalizeHex(), "9d0e1809716474cb086e834e310a4a1ced149e9c00f248527972cec5704c2a5b07b8b3dc38ecc4ebae97ddd87f3d8985")
+	t.Equal(l512.FinalizeHex(), "e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b")
+
+	// Reset clears accumulated state and allows reuse
+	l256.Reset()
+	l384.Reset()
+	l512.Reset()
+	l256.UpdateString("abc")
+	l384.UpdateString("abc")
+	l512.UpdateString("abc")
+	t.Equal(l256.FinalizeHex(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+	t.Equal(l384.FinalizeHex(), "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7")
+	t.Equal(l512.FinalizeHex(), "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f")
+
+	// Binary payload with NUL and non-UTF8 bytes
+	let raw: List[U8] = [0x00 as U8, 0xff as U8, 0xaa as U8, 0xdd as U8]
+	var r256 = Sha256Hasher.New()
+	r256.Update(raw)
+	t.Equal(r256.FinalizeHex(), "0bd81d1c06841cd451782391ffb59272b5a52abcfb6aa6d42d16896959484c8e")
+	var r384 = Sha384Hasher.New()
+	r384.Update(raw)
+	t.Equal(r384.FinalizeHex(), "4b309c275a5057fa0bb32ac4e1a199bc264856c8f108ee80552fc9289581a3323ee9481c67eb230bf04a8ff671d05520")
+	var r512 = Sha512Hasher.New()
+	r512.Update(raw)
+	t.Equal(r512.FinalizeHex(), "42e63c02ab48449b7b883ac7dd7008cab5f5fded4a878ff5531282dd337e0b64a962a0b0e89619fe2a6cf33506929e7cc1b67b990c163274e66256da66ea4c5c")
+}
+
+@Test
+fun TestStreamingSha2ChunkingFinalizeAndReset(t: ^testing.Test) {
+	let abc256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+	let abc384 = "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
+	let abc512 = "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
+	let lengths: List[I64] = [0, 1, 55, 56, 63, 64, 65, 111, 112, 113, 127, 128, 129, 255, 256, 257, 600]
+	let chunkSizes: List[I64] = [1, 7, 64, 128, 277]
+	let empty: List[U8] = []
+
+	var li: I64 = 0
+	for li < lengths.Len() {
+		let data = PatternBytes(lengths[li])
+		let one256 = Sha256Bytes(data)
+		let one384 = Sha384Bytes(data)
+		let one512 = Sha512Bytes(data)
+
+		var ci: I64 = 0
+		for ci < chunkSizes.Len() {
+			let cs = chunkSizes[ci]
+			var h256 = Sha256Hasher.New()
+			var h384 = Sha384Hasher.New()
+			var h512 = Sha512Hasher.New()
+			var off: I64 = 0
+			for off < data.Len() {
+				let end = if off + cs < data.Len() { off + cs } else { data.Len() }
+				let chunk = SliceBytes(data, off, end)
+				h256.Update(chunk)
+				h384.Update(chunk)
+				h512.Update(chunk)
+				h256.Update(empty)
+				h384.Update(empty)
+				h512.Update(empty)
+				off = end
+			}
+			t.Assert(EqualBytes(h256.Finalize(), one256), "streaming SHA-256 mismatch at size ${lengths[li]} chunk ${cs}")
+			t.Assert(EqualBytes(h384.Finalize(), one384), "streaming SHA-384 mismatch at size ${lengths[li]} chunk ${cs}")
+			t.Assert(EqualBytes(h512.Finalize(), one512), "streaming SHA-512 mismatch at size ${lengths[li]} chunk ${cs}")
+			// Repeated Finalize / FinalizeHex are non-destructive
+			t.Equal(h256.FinalizeHex(), BytesToHex(one256))
+			t.Equal(h384.FinalizeHex(), BytesToHex(one384))
+			t.Equal(h512.FinalizeHex(), BytesToHex(one512))
+			t.Equal(h256.FinalizeHex(), BytesToHex(one256))
+			// Reset returns each hasher to the initial empty state
+			h256.Reset()
+			h384.Reset()
+			h512.Reset()
+			h256.UpdateString("abc")
+			h384.UpdateString("abc")
+			h512.UpdateString("abc")
+			t.Equal(h256.FinalizeHex(), abc256)
+			t.Equal(h384.FinalizeHex(), abc384)
+			t.Equal(h512.FinalizeHex(), abc512)
+			ci += 1
+		}
+		li += 1
+	}
+
+	// Finalize must not mutate stream position: "ab" -> finalize -> "c" == "abc"
+	var c256 = Sha256Hasher.New()
+	var c384 = Sha384Hasher.New()
+	var c512 = Sha512Hasher.New()
+	c256.UpdateString("ab")
+	c384.UpdateString("ab")
+	c512.UpdateString("ab")
+	t.Equal(c256.FinalizeHex(), Sha256Hex("ab"))
+	t.Equal(c384.FinalizeHex(), Sha384Hex("ab"))
+	t.Equal(c512.FinalizeHex(), Sha512Hex("ab"))
+	c256.UpdateString("c")
+	c384.UpdateString("c")
+	c512.UpdateString("c")
+	t.Equal(c256.FinalizeHex(), abc256)
+	t.Equal(c384.FinalizeHex(), abc384)
+	t.Equal(c512.FinalizeHex(), abc512)
+}
+
+fun ManualHmacWithPublicHashers(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8] {
+	let blockSize = alg.BlockSize()
+	let k0: List[U8] = if key.Len() > blockSize {
+		match alg {
+			.Sha256 => {
+				var h = Sha256Hasher.New()
+				h.Update(key)
+				h.Finalize()
+			}
+			.Sha384 => {
+				var h = Sha384Hasher.New()
+				h.Update(key)
+				h.Finalize()
+			}
+			.Sha512 => {
+				var h = Sha512Hasher.New()
+				h.Update(key)
+				h.Finalize()
+			}
+		}
+	} else {
+		key
+	}
+	let ipadByte = 0x36 as U8
+	let opadByte = 0x5c as U8
+	let ipad: List[U8] = []
+	let opad: List[U8] = []
+	var i: I64 = 0
+	for i < blockSize {
+		let kb = if i < k0.Len() { k0[i] } else { 0 as U8 }
+		ipad.Push(kb ^ ipadByte)
+		opad.Push(kb ^ opadByte)
+		i += 1
+	}
+	let innerHash = match alg {
+		.Sha256 => {
+			var h = Sha256Hasher.New()
+			h.Update(ipad)
+			h.Update(msg)
+			h.Finalize()
+		}
+		.Sha384 => {
+			var h = Sha384Hasher.New()
+			h.Update(ipad)
+			h.Update(msg)
+			h.Finalize()
+		}
+		.Sha512 => {
+			var h = Sha512Hasher.New()
+			h.Update(ipad)
+			h.Update(msg)
+			h.Finalize()
+		}
+	}
+	match alg {
+		.Sha256 => {
+			var h = Sha256Hasher.New()
+			h.Update(opad)
+			h.Update(innerHash)
+			h.Finalize()
+		}
+		.Sha384 => {
+			var h = Sha384Hasher.New()
+			h.Update(opad)
+			h.Update(innerHash)
+			h.Finalize()
+		}
+		.Sha512 => {
+			var h = Sha512Hasher.New()
+			h.Update(opad)
+			h.Update(innerHash)
+			h.Finalize()
+		}
+	}
+}
+
+@Test
+fun TestStreamingSha2ConsistentWithHmac(t: ^testing.Test) {
+	let algs: List[HmacAlg] = [.Sha256, .Sha384, .Sha512]
+	let expected: List[String] = ["5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649", "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"]
+	let keyShort = StringToBytes("Jefe")
+	let keyLong = RepeatByte(0xaa as U8, 131)
+	let msgShort = StringToBytes("what do ya want for nothing?")
+	let msgLong = RepeatByte(0xdd as U8, 150)
+
+	var ai: I64 = 0
+	for ai < 3 {
+		let alg = algs[ai]
+		// Manual RFC 2104 construction via public streaming SHA-2 hashers equals Hmac and RFC vector
+		let tagShort = ManualHmacWithPublicHashers(alg, keyShort, msgShort)
+		t.Assert(EqualBytes(tagShort, Hmac(alg, keyShort, msgShort)), "manual HMAC short-key mismatch")
+		t.Equal(BytesToHex(tagShort), expected[ai])
+		// Key longer than block size must be hashed as part of HMAC construction
+		let tagLongKey = ManualHmacWithPublicHashers(alg, keyLong, msgShort)
+		t.Assert(EqualBytes(tagLongKey, Hmac(alg, keyLong, msgShort)), "manual HMAC long-key mismatch")
+		let tagLong = ManualHmacWithPublicHashers(alg, keyLong, msgLong)
+		t.Assert(EqualBytes(tagLong, Hmac(alg, keyLong, msgLong)), "manual HMAC long-key/message mismatch")
+		// HmacHasher streaming UpdateString stays consistent with the public hashers
+		var stream = HmacHasher.New(alg, keyShort)
+		stream.UpdateString("what do ya want for nothing?")
+		t.Assert(EqualBytes(stream.Finalize(), Hmac(alg, keyShort, msgShort)), "streaming HmacHasher mismatch")
+		ai += 1
+	}
+
+	// One-shot String/Hex APIs keep matching the public streaming hashers
+	var o256 = Sha256Hasher.New()
+	o256.UpdateString("abc")
+	t.Equal(o256.FinalizeHex(), Sha256Hex("abc"))
+	var o384 = Sha384Hasher.New()
+	o384.UpdateString("abc")
+	t.Equal(o384.FinalizeHex(), Sha384Hex("abc"))
+	var o512 = Sha512Hasher.New()
+	o512.UpdateString("abc")
+	t.Equal(o512.FinalizeHex(), Sha512Hex("abc"))
+}
