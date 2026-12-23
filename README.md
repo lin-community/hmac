@@ -1,6 +1,6 @@
 # hmac
 
-Pure-Lin SHA-512, SHA-384, SHA-256 (byte-safe), HMAC (RFC 2104 / RFC 4231), constant-time MAC verification, and HKDF (RFC 5869) key derivation for the [Lin](https://github.com/mogud/lin) programming language.
+Pure-Lin SHA-512, SHA-384, SHA-256 (byte-safe), HMAC (RFC 2104 / RFC 4231), constant-time MAC verification, and HKDF (RFC 5869) key derivation for the [Lin](https://github.com/linlang-dev/lin) programming language.
 
 ## Features
 
