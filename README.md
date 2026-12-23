@@ -27,7 +27,7 @@ Run `lin fmt --check`, `lin check --deny-warnings`, `lin test --no-cache`, and `
 
 ```toml
 [dependencies]
-"lin-community/hmac" = "0.1.5"
+"lin-community/hmac" = "0.1.6"
 ```
 
 ```bash

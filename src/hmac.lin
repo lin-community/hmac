@@ -1,5 +1,7 @@
 //! Pure-Lin SHA-512, SHA-384, SHA-256, HMAC (RFC 2104), constant-time verification, and HKDF (RFC 5869).
 
+import std.crypto
+
 // FIPS 180-4 §4.2.2 SHA-256 round constants in .rodata (no per-block heap allocation)
 const K256: Array[U32, 64] = [0x428a2f98 as U32, 0x71374491 as U32, 0xb5c0fbcf as U32, 0xe9b5dba5 as U32, 0x3956c25b as U32, 0x59f111f1 as U32, 0x923f82a4 as U32, 0xab1c5ed5 as U32, 0xd807aa98 as U32, 0x12835b01 as U32, 0x243185be as U32, 0x550c7dc3 as U32, 0x72be5d74 as U32, 0x80deb1fe as U32, 0x9bdc06a7 as U32, 0xc19bf174 as U32, 0xe49b69c1 as U32, 0xefbe4786 as U32, 0x0fc19dc6 as U32, 0x240ca1cc as U32, 0x2de92c6f as U32, 0x4a7484aa as U32, 0x5cb0a9dc as U32, 0x76f988da as U32, 0x983e5152 as U32, 0xa831c66d as U32, 0xb00327c8 as U32, 0xbf597fc7 as U32, 0xc6e00bf3 as U32, 0xd5a79147 as U32, 0x06ca6351 as U32, 0x14292967 as U32, 0x27b70a85 as U32, 0x2e1b2138 as U32, 0x4d2c6dfc as U32, 0x53380d13 as U32, 0x650a7354 as U32, 0x766a0abb as U32, 0x81c2c92e as U32, 0x92722c85 as U32, 0xa2bfe8a1 as U32, 0xa81a664b as U32, 0xc24b8b70 as U32, 0xc76c51a3 as U32, 0xd192e819 as U32, 0xd6990624 as U32, 0xf40e3585 as U32, 0x106aa070 as U32, 0x19a4c116 as U32, 0x1e376c08 as U32, 0x2748774c as U32, 0x34b0bcb5 as U32, 0x391c0cb3 as U32, 0x4ed8aa4a as U32, 0x5b9cca4f as U32, 0x682e6ff3 as U32, 0x748f82ee as U32, 0x78a5636f as U32, 0x84c87814 as U32, 0x8cc70208 as U32, 0x90befffa as U32, 0xa4506ceb as U32, 0xbef9a3f7 as U32, 0xc67178f2 as U32]
 
@@ -850,11 +852,23 @@ def HmacHasher {
 	}
 }
 
+fun SliceToList(s: Slice[U8]) -> List[U8] {
+	let out = List[U8].WithCapacity(s.Len())
+	var i: I64 = 0
+	for i < s.Len() {
+		out.Push(s[i])
+		i += 1
+	}
+	out
+}
+
 /// Computes RFC 2104 HMAC for `alg` over raw byte `msg` with `key`.
 pub fun Hmac(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8] {
-	var st = HmacHasher.New(alg, key)
-	st.Update(msg)
-	st.Finalize()
+	match alg {
+		.Sha256 => HmacSha256Bytes(key, msg)
+		.Sha384 => HmacSha384Bytes(key, msg)
+		.Sha512 => HmacSha512Bytes(key, msg)
+	}
 }
 
 fun HmacCore(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8] {
@@ -862,14 +876,26 @@ fun HmacCore(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8] {
 }
 
 fun HmacCoreString(alg: HmacAlg, key: String, msg: String) -> List[U8] {
-	var h = HmacHasher.New(alg, StringToBytes(key))
-	h.UpdateString(msg)
-	h.Finalize()
+	match alg {
+		.Sha256 => {
+			let tag = crypto.HmacSha256(key.Bytes(), msg.Bytes())
+			SliceToList(tag.AsSlice())
+		}
+		.Sha384 => {
+			let tag = crypto.HmacSha384(key.Bytes(), msg.Bytes())
+			SliceToList(tag.AsSlice())
+		}
+		.Sha512 => {
+			let tag = crypto.HmacSha512(key.Bytes(), msg.Bytes())
+			SliceToList(tag.AsSlice())
+		}
+	}
 }
 
 /// Computes the RFC 2104 HMAC-SHA256 tag of `msg` under `key` (32 bytes).
 pub fun HmacSha256Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
-	HmacCore(.Sha256, key, msg)
+	let tag = crypto.HmacSha256(key.AsSlice(), msg.AsSlice())
+	SliceToList(tag.AsSlice())
 }
 
 /// Computes the HMAC-SHA256 tag of `msg` under `key` as 32 raw bytes.
@@ -884,7 +910,8 @@ pub fun HmacSha256Hex(key: String, msg: String) -> String {
 
 /// Computes the RFC 2104 HMAC-SHA384 tag of `msg` under `key` (48 bytes).
 pub fun HmacSha384Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
-	HmacCore(.Sha384, key, msg)
+	let tag = crypto.HmacSha384(key.AsSlice(), msg.AsSlice())
+	SliceToList(tag.AsSlice())
 }
 
 /// Computes the HMAC-SHA384 tag of `msg` under `key` as 48 raw bytes.
@@ -899,7 +926,8 @@ pub fun HmacSha384Hex(key: String, msg: String) -> String {
 
 /// Computes the RFC 2104 HMAC-SHA512 tag of `msg` under `key` (64 bytes).
 pub fun HmacSha512Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
-	HmacCore(.Sha512, key, msg)
+	let tag = crypto.HmacSha512(key.AsSlice(), msg.AsSlice())
+	SliceToList(tag.AsSlice())
 }
 
 /// Computes the HMAC-SHA512 tag of `msg` under `key` as 64 raw bytes.
@@ -1003,12 +1031,23 @@ fun HkdfExpandCore(alg: HmacAlg, prk: List[U8], info: List[U8], length: I64) -> 
 
 /// RFC 5869 §2.2 HKDF-Extract using HMAC-SHA256 (empty `salt` defaults to 32 zero bytes).
 pub fun HkdfExtractSha256(salt: List[U8], ikm: List[U8]) -> List[U8] {
-	HkdfExtractCore(.Sha256, salt, ikm)
+	let prk = crypto.HkdfExtractSha256(salt.AsSlice(), ikm.AsSlice())
+	SliceToList(prk.AsSlice())
 }
 
 /// RFC 5869 §2.3 HKDF-Expand using HMAC-SHA256 (`prk.Len() >= 32`, `0 <= length <= 8160`).
 pub fun HkdfExpandSha256(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
-	HkdfExpandCore(.Sha256, prk, info, length)
+	if prk.Len() < 32 {
+		return .Err("hkdf: pseudorandom key shorter than hash length")
+	}
+	if length < 0 { return .Err("hkdf: negative output length") }
+	if length > 255 * 32 {
+		return .Err("hkdf: output length exceeds 255 * HashLen")
+	}
+	match crypto.HkdfExpandSha256(prk.AsSlice(), info.AsSlice(), length) {
+		.Ok(okm) => .Ok(okm)
+		.Err(e) => .Err(e.message)
+	}
 }
 
 /// Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA256.
@@ -1019,12 +1058,23 @@ pub fun HkdfSha256(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -
 
 /// RFC 5869 §2.2 HKDF-Extract using HMAC-SHA384 (empty `salt` defaults to 48 zero bytes).
 pub fun HkdfExtractSha384(salt: List[U8], ikm: List[U8]) -> List[U8] {
-	HkdfExtractCore(.Sha384, salt, ikm)
+	let prk = crypto.HkdfExtractSha384(salt.AsSlice(), ikm.AsSlice())
+	SliceToList(prk.AsSlice())
 }
 
 /// RFC 5869 §2.3 HKDF-Expand using HMAC-SHA384 (`prk.Len() >= 48`, `0 <= length <= 12240`).
 pub fun HkdfExpandSha384(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
-	HkdfExpandCore(.Sha384, prk, info, length)
+	if prk.Len() < 48 {
+		return .Err("hkdf: pseudorandom key shorter than hash length")
+	}
+	if length < 0 { return .Err("hkdf: negative output length") }
+	if length > 255 * 48 {
+		return .Err("hkdf: output length exceeds 255 * HashLen")
+	}
+	match crypto.HkdfExpandSha384(prk.AsSlice(), info.AsSlice(), length) {
+		.Ok(okm) => .Ok(okm)
+		.Err(e) => .Err(e.message)
+	}
 }
 
 /// Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA384.
