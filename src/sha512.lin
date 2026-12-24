@@ -1,0 +1,380 @@
+import std.crypto
+
+// Streaming SHA-384 / SHA-512
+// ============================================================================
+
+struct Sha512State {
+	h0: U64
+	h1: U64
+	h2: U64
+	h3: U64
+	h4: U64
+	h5: U64
+	h6: U64
+	h7: U64
+	buf: Array[U8, 128]
+	bufLen: I64
+	totalBytes: U64
+	is384: Bool
+}
+
+fun Sha512StateNew(is384: Bool) -> Sha512State {
+	if is384 {
+		return Sha512State{
+			h0: 0xcbbb9d5dc1059ed8 as U64
+			h1: 0x629a292a367cd507 as U64
+			h2: 0x9159015a3070dd17 as U64
+			h3: 0x152fecd8f70e5939 as U64
+			h4: 0x67332667ffc00b31 as U64
+			h5: 0x8eb44a8768581511 as U64
+			h6: 0xdb0c2e0d64f98fa7 as U64
+			h7: 0x47b5481dbefa4fa4 as U64
+			buf: Array.Zero()
+			bufLen: 0
+			totalBytes: 0 as U64
+			is384: true
+		}
+	}
+	Sha512State{
+		h0: 0x6a09e667f3bcc908 as U64
+		h1: 0xbb67ae8584caa73b as U64
+		h2: 0x3c6ef372fe94f82b as U64
+		h3: 0xa54ff53a5f1d36f1 as U64
+		h4: 0x510e527fade682d1 as U64
+		h5: 0x9b05688c2b3e6c1f as U64
+		h6: 0x1f83d9abfb41bd6b as U64
+		h7: 0x5be0cd19137e2179 as U64
+		buf: Array.Zero()
+		bufLen: 0
+		totalBytes: 0 as U64
+		is384: false
+	}
+}
+
+fun Sha512CompressWords(var st: Sha512State, var w: Array[U64, 80]) {
+	var j: I64 = 16
+	for j < 80 {
+		let w15 = w[j - 15]
+		let w2 = w[j - 2]
+		let s0 = ShaRotr64(w15, 1 as U64) ^ ShaRotr64(w15, 8 as U64) ^ w15 >> 7
+		let s1 = ShaRotr64(w2, 19 as U64) ^ ShaRotr64(w2, 61 as U64) ^ w2 >> 6
+		w.Set(j, w[j - 16] + s0 + w[j - 7] + s1)
+		j += 1
+	}
+	var a = st.h0
+	var b = st.h1
+	var c = st.h2
+	var d = st.h3
+	var e = st.h4
+	var f = st.h5
+	var g = st.h6
+	var hh = st.h7
+	j = 0
+	for j < 80 {
+		let bigS1 = ShaRotr64(e, 14 as U64) ^ ShaRotr64(e, 18 as U64) ^ ShaRotr64(e, 41 as U64)
+		let ch = e & f ^ (e ^ 0xFFFFFFFFFFFFFFFF as U64) & g
+		let temp1 = hh + bigS1 + ch + K512[j] + w[j]
+		let bigS0 = ShaRotr64(a, 28 as U64) ^ ShaRotr64(a, 34 as U64) ^ ShaRotr64(a, 39 as U64)
+		let maj = a & b ^ a & c ^ b & c
+		let temp2 = bigS0 + maj
+		hh = g
+		g = f
+		f = e
+		e = d + temp1
+		d = c
+		c = b
+		b = a
+		a = temp1 + temp2
+		j += 1
+	}
+	st.h0 = st.h0 + a
+	st.h1 = st.h1 + b
+	st.h2 = st.h2 + c
+	st.h3 = st.h3 + d
+	st.h4 = st.h4 + e
+	st.h5 = st.h5 + f
+	st.h6 = st.h6 + g
+	st.h7 = st.h7 + hh
+}
+
+fun ReadBeU64List(data: List[U8], off: I64) -> U64 {
+	data[off] as U64 << 56 | data[off + 1] as U64 << 48 | data[off + 2] as U64 << 40 | data[off + 3] as U64 << 32 | data[off + 4] as U64 << 24 | data[off + 5] as U64 << 16 | data[off + 6] as U64 << 8 | data[off + 7] as U64
+}
+
+fun Sha512CompressList(var st: Sha512State, data: List[U8], off: I64) {
+	var w: Array[U64, 80] = Array.Zero()
+	var j: I64 = 0
+	for j < 16 {
+		w.Set(j, ReadBeU64List(data, off + j * 8))
+		j += 1
+	}
+	Sha512CompressWords(var st, var w)
+}
+
+fun Sha512CompressBuf(var st: Sha512State) {
+	var w: Array[U64, 80] = Array.Zero()
+	let b = st.buf
+	var j: I64 = 0
+	for j < 16 {
+		let o = j * 8
+		w.Set(j, b[o] as U64 << 56 | b[o + 1] as U64 << 48 | b[o + 2] as U64 << 40 | b[o + 3] as U64 << 32 | b[o + 4] as U64 << 24 | b[o + 5] as U64 << 16 | b[o + 6] as U64 << 8 | b[o + 7] as U64)
+		j += 1
+	}
+	Sha512CompressWords(var st, var w)
+	st.bufLen = 0
+}
+
+fun Sha512Update(var st: Sha512State, data: List[U8]) {
+	let n = data.Len()
+	if n == 0 { return }
+	st.totalBytes = st.totalBytes + n as U64
+	var off: I64 = 0
+	if st.bufLen > 0 {
+		for st.bufLen < 128 && off < n {
+			st.buf.Set(st.bufLen, data[off])
+			st.bufLen += 1
+			off += 1
+		}
+		if st.bufLen == 128 {
+			Sha512CompressBuf(var st)
+		}
+	}
+	for off + 128 <= n {
+		Sha512CompressList(var st, data, off)
+		off += 128
+	}
+	for off < n {
+		st.buf.Set(st.bufLen, data[off])
+		st.bufLen += 1
+		off += 1
+	}
+}
+
+fun Sha512UpdateString(var st: Sha512State, s: String) {
+	let n = s.Len()
+	if n == 0 { return }
+	st.totalBytes = st.totalBytes + n as U64
+	var off: I64 = 0
+	if st.bufLen > 0 {
+		for st.bufLen < 128 && off < n {
+			st.buf.Set(st.bufLen, s.ByteAt(off))
+			st.bufLen += 1
+			off += 1
+		}
+		if st.bufLen == 128 {
+			Sha512CompressBuf(var st)
+		}
+	}
+	var blk: Array[U8, 128] = Array.Zero()
+	for off + 128 <= n {
+		var i: I64 = 0
+		for i < 128 {
+			blk.Set(i, s.ByteAt(off + i))
+			i += 1
+		}
+		st.buf = blk
+		Sha512CompressBuf(var st)
+		off += 128
+	}
+	for off < n {
+		st.buf.Set(st.bufLen, s.ByteAt(off))
+		st.bufLen += 1
+		off += 1
+	}
+}
+
+fun Sha512Finalize(stIn: Sha512State) -> List[U8] {
+	var st = stIn
+	let lenHi = st.totalBytes >> 61
+	let lenLo = st.totalBytes << 3
+	st.buf.Set(st.bufLen, 0x80 as U8)
+	st.bufLen += 1
+	if st.bufLen > 112 {
+		for st.bufLen < 128 {
+			st.buf.Set(st.bufLen, 0 as U8)
+			st.bufLen += 1
+		}
+		Sha512CompressBuf(var st)
+	}
+	for st.bufLen < 112 {
+		st.buf.Set(st.bufLen, 0 as U8)
+		st.bufLen += 1
+	}
+	st.buf.Set(112, (lenHi >> 56 & 0xFF as U64) as U8)
+	st.buf.Set(113, (lenHi >> 48 & 0xFF as U64) as U8)
+	st.buf.Set(114, (lenHi >> 40 & 0xFF as U64) as U8)
+	st.buf.Set(115, (lenHi >> 32 & 0xFF as U64) as U8)
+	st.buf.Set(116, (lenHi >> 24 & 0xFF as U64) as U8)
+	st.buf.Set(117, (lenHi >> 16 & 0xFF as U64) as U8)
+	st.buf.Set(118, (lenHi >> 8 & 0xFF as U64) as U8)
+	st.buf.Set(119, (lenHi & 0xFF as U64) as U8)
+	st.buf.Set(120, (lenLo >> 56 & 0xFF as U64) as U8)
+	st.buf.Set(121, (lenLo >> 48 & 0xFF as U64) as U8)
+	st.buf.Set(122, (lenLo >> 40 & 0xFF as U64) as U8)
+	st.buf.Set(123, (lenLo >> 32 & 0xFF as U64) as U8)
+	st.buf.Set(124, (lenLo >> 24 & 0xFF as U64) as U8)
+	st.buf.Set(125, (lenLo >> 16 & 0xFF as U64) as U8)
+	st.buf.Set(126, (lenLo >> 8 & 0xFF as U64) as U8)
+	st.buf.Set(127, (lenLo & 0xFF as U64) as U8)
+	Sha512CompressBuf(var st)
+	let out: List[U8] = []
+	let hs: Array[U64, 8] = [st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6, st.h7]
+	let nWords = if st.is384 { 6 } else { 8 }
+	var idx: I64 = 0
+	for idx < nWords {
+		let hv = hs[idx]
+		var shOut: I64 = 56
+		for shOut >= 0 {
+			out.Push((hv >> shOut as U64 & 255 as U64) as U8)
+			shOut -= 8
+		}
+		idx += 1
+	}
+	out
+}
+
+/// Streaming FIPS 180-4 SHA-384 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Sha384Hasher {
+	state: Sha512State
+}
+
+def Sha384Hasher {
+	/// Creates a new SHA-384 streaming hasher.
+	pub fun New() -> Sha384Hasher {
+		Sha384Hasher{ state: Sha512StateNew(true) }
+	}
+
+	/// Resets this hasher back to its initial state.
+	pub fun Reset(var self) {
+		self.state = Sha512StateNew(true)
+	}
+
+	/// Feeds raw bytes into the SHA-384 state.
+	pub fun Update(var self, data: List[U8]) {
+		Sha512Update(var self.state, data)
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the SHA-384 state.
+	pub fun UpdateString(var self, s: String) {
+		Sha512UpdateString(var self.state, s)
+	}
+
+	/// Computes the 48-byte SHA-384 digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		Sha512Finalize(self.state)
+	}
+
+	/// Computes the lowercase 96-character hex SHA-384 digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(Sha512Finalize(self.state))
+	}
+}
+
+/// Streaming FIPS 180-4 SHA-512 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Sha512Hasher {
+	state: Sha512State
+}
+
+def Sha512Hasher {
+	/// Creates a new SHA-512 streaming hasher.
+	pub fun New() -> Sha512Hasher {
+		Sha512Hasher{ state: Sha512StateNew(false) }
+	}
+
+	/// Resets this hasher back to its initial state.
+	pub fun Reset(var self) {
+		self.state = Sha512StateNew(false)
+	}
+
+	/// Feeds raw bytes into the SHA-512 state.
+	pub fun Update(var self, data: List[U8]) {
+		Sha512Update(var self.state, data)
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the SHA-512 state.
+	pub fun UpdateString(var self, s: String) {
+		Sha512UpdateString(var self.state, s)
+	}
+
+	/// Computes the 64-byte SHA-512 digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		Sha512Finalize(self.state)
+	}
+
+	/// Computes the lowercase 128-character hex SHA-512 digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(Sha512Finalize(self.state))
+	}
+}
+
+fun HashDigestBytes(alg: HmacAlg, data: List[U8]) -> List[U8] {
+	match alg {
+		.Sha256 => {
+			var st = Sha256StateNew()
+			Sha256Update(var st, data)
+			Sha256Finalize(st)
+		}
+		.Sha384 => {
+			var st = Sha512StateNew(true)
+			Sha512Update(var st, data)
+			Sha512Finalize(st)
+		}
+		.Sha512 => {
+			var st = Sha512StateNew(false)
+			Sha512Update(var st, data)
+			Sha512Finalize(st)
+		}
+	}
+}
+
+/// Computes the FIPS 180-4 SHA-512 digest of raw `data` as 64 bytes.
+pub fun Sha512Bytes(data: List[U8]) -> List[U8] {
+	var st = Sha512StateNew(false)
+	Sha512Update(var st, data)
+	Sha512Finalize(st)
+}
+
+/// Computes the SHA-512 digest of `data` as 64 raw bytes.
+pub fun Sha512(data: String) -> List[U8] {
+	var st = Sha512StateNew(false)
+	Sha512UpdateString(var st, data)
+	Sha512Finalize(st)
+}
+
+/// Computes the SHA-512 digest of `data` as a 128-character lowercase hex string.
+pub fun Sha512Hex(data: String) -> String {
+	BytesToHex(Sha512(data))
+}
+
+/// Computes the FIPS 180-4 SHA-384 digest of raw `data` as 48 bytes.
+pub fun Sha384Bytes(data: List[U8]) -> List[U8] {
+	var st = Sha512StateNew(true)
+	Sha512Update(var st, data)
+	Sha512Finalize(st)
+}
+
+/// Computes the SHA-384 digest of `data` as 48 raw bytes.
+pub fun Sha384(data: String) -> List[U8] {
+	var st = Sha512StateNew(true)
+	Sha512UpdateString(var st, data)
+	Sha512Finalize(st)
+}
+
+/// Computes the SHA-384 digest of `data` as a 96-character lowercase hex string.
+pub fun Sha384Hex(data: String) -> String {
+	BytesToHex(Sha384(data))
+}
+
+/// Computes the SHA-256 digest of `data` as 32 raw bytes.
+pub fun Sha256(data: String) -> List[U8] {
+	var st = Sha256StateNew()
+	Sha256UpdateString(var st, data)
+	Sha256Finalize(st)
+}
+
+/// Computes the SHA-256 digest of `data` as a 64-character lowercase hex string.
+pub fun Sha256Hex(data: String) -> String {
+	BytesToHex(Sha256(data))
+}
+
+// ============================================================================

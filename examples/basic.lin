@@ -1,0 +1,8 @@
+import hmac
+
+pub fun Main() -> I64 {
+	let mac = hmac.HmacSha256("secret-key", "hello lin")
+	let ok = hmac.VerifySha256("secret-key", "hello lin", mac)
+	Println("tag=" + hmac.BytesToHex(mac) + " ok=" + ok.ToString())
+	0
+}

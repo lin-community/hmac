@@ -1,0 +1,55 @@
+//! Structured error types and `*Checked` wrappers for `hmac`.
+
+pub enum HmacErrorKind {
+	InvalidHex
+	InvalidLength
+	InvalidKey
+	LimitExceeded
+}
+
+def HmacErrorKind: ToString {
+	pub fun ToString(self) -> String {
+		match self {
+			.InvalidHex => "invalid_hex"
+			.InvalidLength => "invalid_length"
+			.InvalidKey => "invalid_key"
+			.LimitExceeded => "limit_exceeded"
+		}
+	}
+}
+
+pub struct HmacError {
+	pub kind: HmacErrorKind
+	pub message: String
+}
+
+def HmacError {
+	pub fun New(kind: HmacErrorKind, message: String) -> HmacError {
+		HmacError{ kind: kind; message: message }
+	}
+}
+
+def HmacError: ToString {
+	pub fun ToString(self) -> String {
+		self.kind.ToString() + ": " + self.message
+	}
+}
+
+/// Decodes a hexadecimal string into bytes, returning a structured `HmacError`.
+pub fun HexToBytesChecked(hex: String) -> List[U8] ! HmacError {
+	match HexToBytes(hex) {
+		.Ok(b) => .Ok(b)
+		.Err(msg) => .Err(HmacError.New(.InvalidHex, msg))
+	}
+}
+
+/// Expands a SHA-256 HKDF PRK into `length` bytes, returning a structured `HmacError`.
+pub fun HkdfExpandSha256Checked(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
+	if length < 0 || length > 255 * 32 {
+		return .Err(HmacError.New(.LimitExceeded, "hkdf-sha256: output length out of range"))
+	}
+	match HkdfExpandSha256(prk, info, length) {
+		.Ok(b) => .Ok(b)
+		.Err(msg) => .Err(HmacError.New(.InvalidLength, msg))
+	}
+}

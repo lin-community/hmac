@@ -1,0 +1,93 @@
+# Lin Programming Language — LLM Reference (lin 0.21.0)
+
+> Auto-generated directly from the compiler's embedded prelude SSOT and source ASTs (`lin doc --format llms`).
+
+## Syntax & Anti-Hallucination Quick Reference
+- **Declarations**: `fun Name(a: I64, b: String) -> I64 { ... }`, `let x = 1` (immutable), `var y = 2` (mutable), `const N = 10`. Visibility: `pub`, `internal`, or private by default. No `fn`, `mut`, `:=`, or mandatory semicolons.
+- **Methods & Traits**: `def Point { pub fun Len(self) -> F64 { ... }; pub fun Move(var self, dx: F64) { ... } }` and `def Point: ToString { ... }` (use `def`, NOT `impl`).
+- **Types & Generics**: `I8/I16/I32/I64/I128/ISize`, `U8/U16/U32/U64/U128/USize`, `F16/F32/F64`, `Bool`, `Char`, `String`, `Unit` (`F16`/`I128`/`U128` are non-FFI-safe across `@Extern`/`@Export`). Generics use brackets: `List[T]`, `Map[K, V]`, `Set[T]`, `?T` (`Option[T]`), `T ! E` (`Result[T, E]`), `^T` (heap ref), `*T` (unsafe raw ptr).
+- **Literals & Strings**: list `[1, 2]`, map `["k": 1]`, empty map `[:]`, struct `Point{ x: 1; y: 2 }` (separate inline fields with `;` or newlines, NOT `,`), byte literal `b'a'`, string interpolation `"hi ${name}"`, multiline indent-stripped `"""..."""` (content begins on next line), and raw strings `#"no "escape""#` / `#"""..."""#`.
+- **Control Flow**: `if cond { ... } else { ... }`, `if let .Some(v) = opt { ... }`, `for x in xs { ... }`, `for cond { ... }` (NO `while` keyword), `match v { .Ok(x) => x; .Err(e) => ... }`, `defer { ... }`.
+- **Error Handling**: `Result[T, E]` is written `T ! E` with `.Ok(v)` / `.Err(e)`. Propagate errors with prefix `try expr` (NOT postfix `?`). Coalesce `?T` with `opt ?? fallback`.
+- **Concurrency**: `let tk = spawn { ... }; tk.Join()`, `Channel[T].New(cap)` (`ch <- v`, `<-ch`), `Mutex[T].New(init)` (`.With[R]((st) => ...)` / `.Get()` / `.Set(v)`).
+- **Attributes & Testing**: `@Test fun TestFoo(t: ^testing.Test)`, `@Bench fun BenchFoo(b: ^testing.Bench)`, `@Derive(.Ord, .ToString)`, `@When(BuildTarget.OS == .Windows)`, `@file:When(...)`, `@Embed("file")`, `@Extern("sym", abi: "c")`.
+- **Machine-Readable CLI**: `lin check --format json`, `lin build --format json`, `lin test --format json`, `lin inspect --format json`, `lin targets --format json`, `lin doc --format llms`, `lin mcp`.
+
+## Module `src`
+Structured error types and `*Checked` wrappers for `hmac`.
+- `pub enum HmacErrorKind { InvalidHex InvalidLength InvalidKey LimitExceeded }`
+- `pub fun HmacErrorKind.ToString(self) -> String`
+- `pub struct HmacError { pub kind: HmacErrorKind pub message: String }`
+- `pub fun HmacError.New(kind: HmacErrorKind, message: String) -> HmacError`
+- `pub fun HmacError.ToString(self) -> String`
+- `pub fun HexToBytesChecked(hex: String) -> Result[List[U8],HmacError]` — Decodes a hexadecimal string into bytes, returning a structured `HmacError`.
+- `pub fun HkdfExpandSha256Checked(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — Expands a SHA-256 HKDF PRK into `length` bytes, returning a structured `HmacError`.
+- `pub fun HkdfExtractSha256(salt: List[U8], ikm: List[U8]) -> List[U8]` — RFC 5869 §2.2 HKDF-Extract using HMAC-SHA256 (empty `salt` defaults to 32 zero bytes).
+- `pub fun HkdfExpandSha256(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA256 (`prk.Len() >= 32`, `0 <= length <= 8160`).
+- `pub fun HkdfSha256(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA256.
+- `pub fun HkdfExtractSha384(salt: List[U8], ikm: List[U8]) -> List[U8]` — RFC 5869 §2.2 HKDF-Extract using HMAC-SHA384 (empty `salt` defaults to 48 zero bytes).
+- `pub fun HkdfExpandSha384(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA384 (`prk.Len() >= 48`, `0 <= length <= 12240`).
+- `pub fun HkdfSha384(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA384.
+- `pub fun HkdfExtractSha512(salt: List[U8], ikm: List[U8]) -> List[U8]` — RFC 5869 §2.2 HKDF-Extract using HMAC-SHA512 (empty `salt` defaults to 64 zero bytes).
+- `pub fun HkdfExpandSha512(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA512 (`prk.Len() >= 64`, `0 <= length <= 16320`).
+- `pub fun HkdfSha512(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA512.
+- `pub enum HmacAlg { Sha256 Sha384 Sha512 }` — Supported hash algorithms for HMAC/HKDF.
+- `pub fun HmacAlg.DigestLen(self) -> I64` — Returns the hash output length in bytes (`32`, `48`, or `64`).
+- `pub fun HmacAlg.BlockSize(self) -> I64` — Returns the hash block size in bytes (`64` or `128`).
+- `pub fun StringToBytes(s: String) -> List[U8]` — Converts the raw bytes of `s` into a `List[U8]`.
+- `pub fun BytesToString(bytes: List[U8]) -> String` — Builds a `String` from raw `bytes`.
+- `pub fun BytesToHex(bytes: List[U8]) -> String` — Encodes `bytes` as a lowercase hexadecimal string.
+- `pub fun HexToBytes(hex: String) -> Result[List[U8],String]` — Decodes an even-length hexadecimal string (upper or lower case) into raw bytes.
+- `pub struct HmacHasher { /* private fields */ }` — Streaming RFC 2104 HMAC state supporting incremental `Update` / `UpdateString` and non-destructive `Finalize`.
+- `pub fun HmacHasher.New(alg: HmacAlg, key: List[U8]) -> HmacHasher` — Creates a streaming HMAC hasher for `alg` with normalized `key` (hashed if longer than block size).
+- `pub fun HmacHasher.Update(var self, data: List[U8])` — Feeds raw message bytes into the HMAC state.
+- `pub fun HmacHasher.UpdateString(var self, s: String)` — Feeds UTF-8 bytes of `s` into the HMAC state without copying the whole string to a byte list.
+- `pub fun HmacHasher.Finalize(self) -> List[U8]` — Computes the final HMAC tag without mutating this hasher's state.
+- `pub fun Hmac(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8]` — Computes RFC 2104 HMAC for `alg` over raw byte `msg` with `key`.
+- `pub fun HmacSha256Bytes(key: List[U8], msg: List[U8]) -> List[U8]` — Computes the RFC 2104 HMAC-SHA256 tag of `msg` under `key` (32 bytes).
+- `pub fun HmacSha256(key: String, msg: String) -> List[U8]` — Computes the HMAC-SHA256 tag of `msg` under `key` as 32 raw bytes.
+- `pub fun HmacSha256Hex(key: String, msg: String) -> String` — Computes the HMAC-SHA256 tag of `msg` under `key` as a 64-character lowercase hex string.
+- `pub fun HmacSha384Bytes(key: List[U8], msg: List[U8]) -> List[U8]` — Computes the RFC 2104 HMAC-SHA384 tag of `msg` under `key` (48 bytes).
+- `pub fun HmacSha384(key: String, msg: String) -> List[U8]` — Computes the HMAC-SHA384 tag of `msg` under `key` as 48 raw bytes.
+- `pub fun HmacSha384Hex(key: String, msg: String) -> String` — Computes the HMAC-SHA384 tag of `msg` under `key` as a 96-character lowercase hex string.
+- `pub fun HmacSha512Bytes(key: List[U8], msg: List[U8]) -> List[U8]` — Computes the RFC 2104 HMAC-SHA512 tag of `msg` under `key` (64 bytes).
+- `pub fun HmacSha512(key: String, msg: String) -> List[U8]` — Computes the HMAC-SHA512 tag of `msg` under `key` as 64 raw bytes.
+- `pub fun HmacSha512Hex(key: String, msg: String) -> String` — Computes the HMAC-SHA512 tag of `msg` under `key` as a 128-character lowercase hex string.
+- `pub fun EqualBytes(a: List[U8], b: List[U8]) -> Bool` — Compares two byte slices in constant time without early-exit branches on content differences.
+- `pub fun VerifySha256Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool` — Verifies an HMAC-SHA256 tag over raw `key` and `msg` in constant time.
+- `pub fun VerifySha256(key: String, msg: String, expectedMac: List[U8]) -> Bool` — Verifies an HMAC-SHA256 tag over `key` and `msg` in constant time.
+- `pub fun VerifySha384Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool` — Verifies an HMAC-SHA384 tag over raw `key` and `msg` in constant time.
+- `pub fun VerifySha384(key: String, msg: String, expectedMac: List[U8]) -> Bool` — Verifies an HMAC-SHA384 tag over `key` and `msg` in constant time.
+- `pub fun VerifySha512Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool` — Verifies an HMAC-SHA512 tag over raw `key` and `msg` in constant time.
+- `pub fun VerifySha512(key: String, msg: String, expectedMac: List[U8]) -> Bool` — Verifies an HMAC-SHA512 tag over `key` and `msg` in constant time.
+- `pub fun Sha256Bytes(data: List[U8]) -> List[U8]` — Computes the FIPS 180-4 SHA-256 digest of raw `data` as 32 bytes.
+- `pub struct Sha256Hasher { /* private fields */ }` — Streaming FIPS 180-4 SHA-256 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+- `pub fun Sha256Hasher.New() -> Sha256Hasher` — Creates a new SHA-256 streaming hasher.
+- `pub fun Sha256Hasher.Reset(var self)` — Resets this hasher back to its initial state.
+- `pub fun Sha256Hasher.Update(var self, data: List[U8])` — Feeds raw bytes into the SHA-256 state.
+- `pub fun Sha256Hasher.UpdateString(var self, s: String)` — Feeds the raw UTF-8 bytes of `s` into the SHA-256 state.
+- `pub fun Sha256Hasher.Finalize(self) -> List[U8]` — Computes the 32-byte SHA-256 digest without mutating this hasher.
+- `pub fun Sha256Hasher.FinalizeHex(self) -> String` — Computes the lowercase 64-character hex SHA-256 digest without mutating this hasher.
+- `pub struct Sha384Hasher { /* private fields */ }` — Streaming FIPS 180-4 SHA-384 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+- `pub fun Sha384Hasher.New() -> Sha384Hasher` — Creates a new SHA-384 streaming hasher.
+- `pub fun Sha384Hasher.Reset(var self)` — Resets this hasher back to its initial state.
+- `pub fun Sha384Hasher.Update(var self, data: List[U8])` — Feeds raw bytes into the SHA-384 state.
+- `pub fun Sha384Hasher.UpdateString(var self, s: String)` — Feeds the raw UTF-8 bytes of `s` into the SHA-384 state.
+- `pub fun Sha384Hasher.Finalize(self) -> List[U8]` — Computes the 48-byte SHA-384 digest without mutating this hasher.
+- `pub fun Sha384Hasher.FinalizeHex(self) -> String` — Computes the lowercase 96-character hex SHA-384 digest without mutating this hasher.
+- `pub struct Sha512Hasher { /* private fields */ }` — Streaming FIPS 180-4 SHA-512 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+- `pub fun Sha512Hasher.New() -> Sha512Hasher` — Creates a new SHA-512 streaming hasher.
+- `pub fun Sha512Hasher.Reset(var self)` — Resets this hasher back to its initial state.
+- `pub fun Sha512Hasher.Update(var self, data: List[U8])` — Feeds raw bytes into the SHA-512 state.
+- `pub fun Sha512Hasher.UpdateString(var self, s: String)` — Feeds the raw UTF-8 bytes of `s` into the SHA-512 state.
+- `pub fun Sha512Hasher.Finalize(self) -> List[U8]` — Computes the 64-byte SHA-512 digest without mutating this hasher.
+- `pub fun Sha512Hasher.FinalizeHex(self) -> String` — Computes the lowercase 128-character hex SHA-512 digest without mutating this hasher.
+- `pub fun Sha512Bytes(data: List[U8]) -> List[U8]` — Computes the FIPS 180-4 SHA-512 digest of raw `data` as 64 bytes.
+- `pub fun Sha512(data: String) -> List[U8]` — Computes the SHA-512 digest of `data` as 64 raw bytes.
+- `pub fun Sha512Hex(data: String) -> String` — Computes the SHA-512 digest of `data` as a 128-character lowercase hex string.
+- `pub fun Sha384Bytes(data: List[U8]) -> List[U8]` — Computes the FIPS 180-4 SHA-384 digest of raw `data` as 48 bytes.
+- `pub fun Sha384(data: String) -> List[U8]` — Computes the SHA-384 digest of `data` as 48 raw bytes.
+- `pub fun Sha384Hex(data: String) -> String` — Computes the SHA-384 digest of `data` as a 96-character lowercase hex string.
+- `pub fun Sha256(data: String) -> List[U8]` — Computes the SHA-256 digest of `data` as 32 raw bytes.
+- `pub fun Sha256Hex(data: String) -> String` — Computes the SHA-256 digest of `data` as a 64-character lowercase hex string.
+
