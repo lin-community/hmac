@@ -10,7 +10,8 @@ Pure-Lin SHA-512, SHA-384, SHA-256 (byte-safe), HMAC (RFC 2104 / RFC 4231), cons
 - **Constant-Time Verification**: `EqualBytes`, `VerifySha256`, `VerifySha384`, `VerifySha512` (and `*Bytes` variants) without early-exit timing leaks.
 - **RFC 5869 HKDF Key Derivation**: `HkdfExtractSha256` / `HkdfExpandSha256` / `HkdfSha256` (plus SHA-384 and SHA-512 suites) with full PRK and output-length validation.
 - **Unified & Streaming HMAC API**: `Hmac(alg, key, msg)` for `HmacAlg.Sha256` / `.Sha384` / `.Sha512`, plus `HmacHasher` (`New`, `Update`, `UpdateString`, non-destructive `Finalize`) for streaming large messages without copying the full payload.
-- **Byte & Hex Helpers**: `StringToBytes`, `BytesToString`, `BytesToHex`, `HexToBytes`.
+- **Byte & Hex Helpers**: `StringToBytes`, `BytesToString`, `BytesToHex`, `HexToBytes` (returns `! HmacError`).
+- **Structured Errors**: `HmacErrorKind` (`InvalidHex`, `InvalidLength`, `InvalidKey`, `LimitExceeded`) and `HmacError` (both implementing `Eq` and `ToString`). All fallible APIs (`HexToBytes`, `HkdfExpandSha*`, `HkdfSha*`) return `List[U8] ! HmacError`.
 
 ## API Overview
 
@@ -27,7 +28,7 @@ Run `lin fmt --check`, `lin check --deny-warnings`, `lin test --no-cache`, and `
 
 ```toml
 [dependencies]
-"lin-community/hmac" = "0.1.6"
+"lin-community/hmac" = "0.2.0"
 ```
 
 ```bash

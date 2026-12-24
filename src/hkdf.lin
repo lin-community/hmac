@@ -7,22 +7,24 @@ pub fun HkdfExtractSha256(salt: List[U8], ikm: List[U8]) -> List[U8] {
 }
 
 /// RFC 5869 §2.3 HKDF-Expand using HMAC-SHA256 (`prk.Len() >= 32`, `0 <= length <= 8160`).
-pub fun HkdfExpandSha256(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
+pub fun HkdfExpandSha256(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
 	if prk.Len() < 32 {
-		return .Err("hkdf: pseudorandom key shorter than hash length")
+		return .Err(HmacError.New(.InvalidKey, "hkdf: pseudorandom key shorter than hash length"))
 	}
-	if length < 0 { return .Err("hkdf: negative output length") }
+	if length < 0 {
+		return .Err(HmacError.New(.InvalidLength, "hkdf: negative output length"))
+	}
 	if length > 255 * 32 {
-		return .Err("hkdf: output length exceeds 255 * HashLen")
+		return .Err(HmacError.New(.LimitExceeded, "hkdf: output length exceeds 255 * HashLen"))
 	}
 	match crypto.HkdfExpandSha256(prk.AsSlice(), info.AsSlice(), length) {
 		.Ok(okm) => .Ok(okm)
-		.Err(e) => .Err(e.message)
+		.Err(e) => .Err(HmacError.New(.InvalidLength, e.message))
 	}
 }
 
 /// Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA256.
-pub fun HkdfSha256(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
+pub fun HkdfSha256(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
 	let prk = HkdfExtractSha256(salt, ikm)
 	HkdfExpandSha256(prk, info, length)
 }
@@ -34,22 +36,24 @@ pub fun HkdfExtractSha384(salt: List[U8], ikm: List[U8]) -> List[U8] {
 }
 
 /// RFC 5869 §2.3 HKDF-Expand using HMAC-SHA384 (`prk.Len() >= 48`, `0 <= length <= 12240`).
-pub fun HkdfExpandSha384(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
+pub fun HkdfExpandSha384(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
 	if prk.Len() < 48 {
-		return .Err("hkdf: pseudorandom key shorter than hash length")
+		return .Err(HmacError.New(.InvalidKey, "hkdf: pseudorandom key shorter than hash length"))
 	}
-	if length < 0 { return .Err("hkdf: negative output length") }
+	if length < 0 {
+		return .Err(HmacError.New(.InvalidLength, "hkdf: negative output length"))
+	}
 	if length > 255 * 48 {
-		return .Err("hkdf: output length exceeds 255 * HashLen")
+		return .Err(HmacError.New(.LimitExceeded, "hkdf: output length exceeds 255 * HashLen"))
 	}
 	match crypto.HkdfExpandSha384(prk.AsSlice(), info.AsSlice(), length) {
 		.Ok(okm) => .Ok(okm)
-		.Err(e) => .Err(e.message)
+		.Err(e) => .Err(HmacError.New(.InvalidLength, e.message))
 	}
 }
 
 /// Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA384.
-pub fun HkdfSha384(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
+pub fun HkdfSha384(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
 	let prk = HkdfExtractSha384(salt, ikm)
 	HkdfExpandSha384(prk, info, length)
 }
@@ -60,12 +64,12 @@ pub fun HkdfExtractSha512(salt: List[U8], ikm: List[U8]) -> List[U8] {
 }
 
 /// RFC 5869 §2.3 HKDF-Expand using HMAC-SHA512 (`prk.Len() >= 64`, `0 <= length <= 16320`).
-pub fun HkdfExpandSha512(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
+pub fun HkdfExpandSha512(prk: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
 	HkdfExpandCore(.Sha512, prk, info, length)
 }
 
 /// Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA512.
-pub fun HkdfSha512(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> List[U8] ! String {
+pub fun HkdfSha512(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> List[U8] ! HmacError {
 	let prk = HkdfExtractSha512(salt, ikm)
 	HkdfExpandSha512(prk, info, length)
 }

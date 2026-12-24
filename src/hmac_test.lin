@@ -26,7 +26,7 @@ fun MustHex(t: ^testing.Test, hex: String) -> List[U8] {
 	match HexToBytes(hex) {
 		.Ok(bytes) => bytes
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let empty: List[U8] = []
 			empty
 		}
@@ -48,11 +48,19 @@ fun TestByteAndHexUtilities(t: ^testing.Test) {
 	let roundTrip = BytesToString(StringToBytes("lin-hmac-0.1.0"))
 	t.Equal(roundTrip, "lin-hmac-0.1.0")
 
-	if let .Ok(_) = HexToBytes("abc") {
-		t.Fail("expected error on odd-length hex string")
+	match HexToBytes("abc") {
+		.Ok(_) => t.Fail("expected error on odd-length hex string")
+		.Err(e) => {
+			t.Assert(e.kind == .InvalidHex, "expected InvalidHex for odd-length hex")
+			t.Equal(e.ToString(), "invalid_hex: hex: odd input length")
+		}
 	}
-	if let .Ok(_) = HexToBytes("00gg") {
-		t.Fail("expected error on invalid hex character")
+	match HexToBytes("00gg") {
+		.Ok(_) => t.Fail("expected error on invalid hex character")
+		.Err(e) => {
+			t.Assert(e.kind == .InvalidHex, "expected InvalidHex for bad hex digit")
+			t.Equal(e.ToString(), "invalid_hex: hex: invalid hex digit")
+		}
 	}
 
 	// Non-UTF8 & embedded-NUL raw byte hashing
@@ -200,7 +208,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm1_256 = match HkdfSha256(ikm1, salt1, info1, 42) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let empty: List[U8] = []
 			empty
 		}
@@ -212,7 +220,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm1_384 = match HkdfSha384(ikm1, salt1, info1, 42) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let empty: List[U8] = []
 			empty
 		}
@@ -224,7 +232,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm1_512 = match HkdfSha512(ikm1, salt1, info1, 42) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let empty: List[U8] = []
 			empty
 		}
@@ -240,7 +248,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm2_256 = match HkdfExpandSha256(prk2_256, info2, 82) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let empty: List[U8] = []
 			empty
 		}
@@ -252,7 +260,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm2_512 = match HkdfExpandSha512(prk2_512, info2, 82) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let empty: List[U8] = []
 			empty
 		}
@@ -266,7 +274,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm3_256 = match HkdfSha256(ikm1, empty, empty, 42) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let fallback: List[U8] = []
 			fallback
 		}
@@ -278,7 +286,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	let okm3_512 = match HkdfSha512(ikm1, empty, empty, 42) {
 		.Ok(v) => v
 		.Err(e) => {
-			t.Fail(e)
+			t.Fail(e.ToString())
 			let fallback: List[U8] = []
 			fallback
 		}
@@ -297,31 +305,61 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 		t.Fail("max length 255*32 must succeed for SHA-256")
 	}
 
-	if let .Ok(_) = HkdfExpandSha256(RepeatByte(0x01 as U8, 31), empty, 32) {
-		t.Fail("expected error when SHA-256 PRK < 32 bytes")
+	match HkdfExpandSha256(RepeatByte(0x01 as U8, 31), empty, 32) {
+		.Ok(_) => t.Fail("expected error when SHA-256 PRK < 32 bytes")
+		.Err(e) => t.Assert(e.kind == .InvalidKey, "expected InvalidKey for short SHA-256 PRK")
 	}
-	if let .Ok(_) = HkdfExpandSha256(prk1_256, empty, -1) {
-		t.Fail("expected error on negative output length")
+	match HkdfExpandSha256(prk1_256, empty, -1) {
+		.Ok(_) => t.Fail("expected error on negative output length")
+		.Err(e) => t.Assert(e.kind == .InvalidLength, "expected InvalidLength for negative output length")
 	}
-	if let .Ok(_) = HkdfExpandSha256(prk1_256, empty, 255 * 32 + 1) {
-		t.Fail("expected error when SHA-256 output length > 255*32")
-	}
-
-	if let .Ok(_) = HkdfExpandSha384(RepeatByte(0x01 as U8, 47), empty, 48) {
-		t.Fail("expected error when SHA-384 PRK < 48 bytes")
-	}
-	if let .Ok(_) = HkdfExpandSha384(prk1_384, empty, 255 * 48 + 1) {
-		t.Fail("expected error when SHA-384 output length > 255*48")
+	match HkdfExpandSha256(prk1_256, empty, 255 * 32 + 1) {
+		.Ok(_) => t.Fail("expected error when SHA-256 output length > 255*32")
+		.Err(e) => t.Assert(e.kind == .LimitExceeded, "expected LimitExceeded for oversized SHA-256 output")
 	}
 
-	if let .Ok(_) = HkdfExpandSha512(RepeatByte(0x01 as U8, 63), empty, 64) {
-		t.Fail("expected error when SHA-512 PRK < 64 bytes")
+	match HkdfExpandSha384(RepeatByte(0x01 as U8, 47), empty, 48) {
+		.Ok(_) => t.Fail("expected error when SHA-384 PRK < 48 bytes")
+		.Err(e) => t.Assert(e.kind == .InvalidKey, "expected InvalidKey for short SHA-384 PRK")
 	}
-	if let .Ok(_) = HkdfExpandSha512(prk1_512, empty, -5) {
-		t.Fail("expected error on negative SHA-512 output length")
+	match HkdfExpandSha384(prk1_384, empty, -1) {
+		.Ok(_) => t.Fail("expected error on negative SHA-384 output length")
+		.Err(e) => t.Assert(e.kind == .InvalidLength, "expected InvalidLength for negative SHA-384 output length")
 	}
-	if let .Ok(_) = HkdfExpandSha512(prk1_512, empty, 255 * 64 + 1) {
-		t.Fail("expected error when SHA-512 output length > 255*64")
+	match HkdfExpandSha384(prk1_384, empty, 255 * 48 + 1) {
+		.Ok(_) => t.Fail("expected error when SHA-384 output length > 255*48")
+		.Err(e) => t.Assert(e.kind == .LimitExceeded, "expected LimitExceeded for oversized SHA-384 output")
+	}
+
+	match HkdfExpandSha512(RepeatByte(0x01 as U8, 63), empty, 64) {
+		.Ok(_) => t.Fail("expected error when SHA-512 PRK < 64 bytes")
+		.Err(e) => t.Assert(e.kind == .InvalidKey, "expected InvalidKey for short SHA-512 PRK")
+	}
+	match HkdfExpandSha512(prk1_512, empty, -5) {
+		.Ok(_) => t.Fail("expected error on negative SHA-512 output length")
+		.Err(e) => t.Assert(e.kind == .InvalidLength, "expected InvalidLength for negative SHA-512 output length")
+	}
+	match HkdfExpandSha512(prk1_512, empty, 255 * 64 + 1) {
+		.Ok(_) => t.Fail("expected error when SHA-512 output length > 255*64")
+		.Err(e) => t.Assert(e.kind == .LimitExceeded, "expected LimitExceeded for oversized SHA-512 output")
+	}
+
+	// Verify HmacError / HmacErrorKind Eq & ToString and *Checked wrappers
+	let e1 = HmacError.New(.InvalidHex, "bad")
+	let e2 = HmacError.New(.InvalidHex, "bad")
+	let e3 = HmacError.New(.InvalidKey, "bad")
+	t.Assert(e1 == e2, "equal HmacError values must match")
+	t.Assert(e1 != e3, "different HmacError kinds must differ")
+	t.Assert(e1.kind == .InvalidHex, "HmacErrorKind Eq must match")
+	t.Assert(e1.kind != .InvalidLength, "HmacErrorKind Eq must distinguish variants")
+	t.Equal(e1.ToString(), "invalid_hex: bad")
+	match HexToBytesChecked("zz") {
+		.Ok(_) => t.Fail("expected error from HexToBytesChecked")
+		.Err(e) => t.Assert(e.kind == .InvalidHex, "HexToBytesChecked must return InvalidHex")
+	}
+	match HkdfExpandSha256Checked(prk1_256, empty, 255 * 32 + 1) {
+		.Ok(_) => t.Fail("expected error from HkdfExpandSha256Checked")
+		.Err(e) => t.Assert(e.kind == .LimitExceeded, "HkdfExpandSha256Checked must return LimitExceeded")
 	}
 }
 

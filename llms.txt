@@ -16,28 +16,30 @@
 ## Module `src`
 Structured error types and `*Checked` wrappers for `hmac`.
 - `pub enum HmacErrorKind { InvalidHex InvalidLength InvalidKey LimitExceeded }`
+- `pub fun HmacErrorKind.Eq(self, other: HmacErrorKind) -> Bool`
 - `pub fun HmacErrorKind.ToString(self) -> String`
 - `pub struct HmacError { pub kind: HmacErrorKind pub message: String }`
 - `pub fun HmacError.New(kind: HmacErrorKind, message: String) -> HmacError`
+- `pub fun HmacError.Eq(self, other: HmacError) -> Bool`
 - `pub fun HmacError.ToString(self) -> String`
 - `pub fun HexToBytesChecked(hex: String) -> Result[List[U8],HmacError]` — Decodes a hexadecimal string into bytes, returning a structured `HmacError`.
 - `pub fun HkdfExpandSha256Checked(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — Expands a SHA-256 HKDF PRK into `length` bytes, returning a structured `HmacError`.
 - `pub fun HkdfExtractSha256(salt: List[U8], ikm: List[U8]) -> List[U8]` — RFC 5869 §2.2 HKDF-Extract using HMAC-SHA256 (empty `salt` defaults to 32 zero bytes).
-- `pub fun HkdfExpandSha256(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA256 (`prk.Len() >= 32`, `0 <= length <= 8160`).
-- `pub fun HkdfSha256(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA256.
+- `pub fun HkdfExpandSha256(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA256 (`prk.Len() >= 32`, `0 <= length <= 8160`).
+- `pub fun HkdfSha256(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA256.
 - `pub fun HkdfExtractSha384(salt: List[U8], ikm: List[U8]) -> List[U8]` — RFC 5869 §2.2 HKDF-Extract using HMAC-SHA384 (empty `salt` defaults to 48 zero bytes).
-- `pub fun HkdfExpandSha384(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA384 (`prk.Len() >= 48`, `0 <= length <= 12240`).
-- `pub fun HkdfSha384(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA384.
+- `pub fun HkdfExpandSha384(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA384 (`prk.Len() >= 48`, `0 <= length <= 12240`).
+- `pub fun HkdfSha384(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA384.
 - `pub fun HkdfExtractSha512(salt: List[U8], ikm: List[U8]) -> List[U8]` — RFC 5869 §2.2 HKDF-Extract using HMAC-SHA512 (empty `salt` defaults to 64 zero bytes).
-- `pub fun HkdfExpandSha512(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA512 (`prk.Len() >= 64`, `0 <= length <= 16320`).
-- `pub fun HkdfSha512(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],String]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA512.
+- `pub fun HkdfExpandSha512(prk: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — RFC 5869 §2.3 HKDF-Expand using HMAC-SHA512 (`prk.Len() >= 64`, `0 <= length <= 16320`).
+- `pub fun HkdfSha512(ikm: List[U8], salt: List[U8], info: List[U8], length: I64) -> Result[List[U8],HmacError]` — Derives `length` bytes of output keying material via RFC 5869 HKDF-SHA512.
 - `pub enum HmacAlg { Sha256 Sha384 Sha512 }` — Supported hash algorithms for HMAC/HKDF.
 - `pub fun HmacAlg.DigestLen(self) -> I64` — Returns the hash output length in bytes (`32`, `48`, or `64`).
 - `pub fun HmacAlg.BlockSize(self) -> I64` — Returns the hash block size in bytes (`64` or `128`).
 - `pub fun StringToBytes(s: String) -> List[U8]` — Converts the raw bytes of `s` into a `List[U8]`.
 - `pub fun BytesToString(bytes: List[U8]) -> String` — Builds a `String` from raw `bytes`.
 - `pub fun BytesToHex(bytes: List[U8]) -> String` — Encodes `bytes` as a lowercase hexadecimal string.
-- `pub fun HexToBytes(hex: String) -> Result[List[U8],String]` — Decodes an even-length hexadecimal string (upper or lower case) into raw bytes.
+- `pub fun HexToBytes(hex: String) -> Result[List[U8],HmacError]` — Decodes an even-length hexadecimal string (upper or lower case) into raw bytes.
 - `pub struct HmacHasher { /* private fields */ }` — Streaming RFC 2104 HMAC state supporting incremental `Update` / `UpdateString` and non-destructive `Finalize`.
 - `pub fun HmacHasher.New(alg: HmacAlg, key: List[U8]) -> HmacHasher` — Creates a streaming HMAC hasher for `alg` with normalized `key` (hashed if longer than block size).
 - `pub fun HmacHasher.Update(var self, data: List[U8])` — Feeds raw message bytes into the HMAC state.
@@ -90,4 +92,3 @@ Structured error types and `*Checked` wrappers for `hmac`.
 - `pub fun Sha384Hex(data: String) -> String` — Computes the SHA-384 digest of `data` as a 96-character lowercase hex string.
 - `pub fun Sha256(data: String) -> List[U8]` — Computes the SHA-256 digest of `data` as 32 raw bytes.
 - `pub fun Sha256Hex(data: String) -> String` — Computes the SHA-256 digest of `data` as a 64-character lowercase hex string.
-

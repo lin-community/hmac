@@ -6,7 +6,7 @@
 
 - **零外部依赖、零 `unsafe`、零 FFI**。
 - **模块化结构（全文件 `<= 550L`）**：`src/hmac.lin`、`src/sha256.lin`、`src/sha512.lin`、`src/hkdf.lin`、`src/error.lin`。
-- **结构化错误（增量兼容）**：新增 `HmacErrorKind` / `HmacError` 与 `HexToBytesChecked`、`HkdfExpandSha256Checked`，保留全部既有 `! String` 函数签名 100% 向后兼容。
+- **结构化错误（`0.2.0`）**：`HmacErrorKind` / `HmacError`（实现 `Eq` 与 `ToString`）；全部可失败函数（`HexToBytes`、`HkdfExpandSha*`、`HkdfSha*`）均直接返回 `List[U8] ! HmacError`，并保留 `HexToBytesChecked` 与 `HkdfExpandSha256Checked`。
 - **恒定时间验签**：`VerifySha256/384/512` 与 `EqualBytes`。
 
 ## 安装与验证
