@@ -1,10 +1,10 @@
 [package]
 name = "hmac"
-version = "0.2.0"
-lin = ">=0.21.0"
+version = "0.2.1"
+lin = ">=0.21.3"
 entry = "src"
-description = "Pure-Lin SHA-512, SHA-384, HMAC (SHA-256/384/512), constant-time verification, and HKDF key derivation."
-description_zh = "纯 Lin 实现的 SHA-512、SHA-384、HMAC（SHA-256/384/512）消息认证码与 HKDF 密钥派生库。"
+description = "Pure-Lin SHA-224/256/384/512, MD5, BLAKE2s, HMAC (RFC 2104/2202/4231), constant-time verification, and HKDF."
+description_zh = "纯 Lin 实现的 SHA-224/256/384/512、MD5、BLAKE2s、HMAC 消息认证码与 HKDF 密钥派生库。"
 license = "Apache-2.0"
 
 [dependencies]

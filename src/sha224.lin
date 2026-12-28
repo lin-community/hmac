@@ -1,0 +1,319 @@
+//! Pure-Lin SHA-224 (FIPS 180-4) and HMAC-SHA224 (RFC 2104 / RFC 4231).
+
+// FIPS 180-4 §4.2.2 round constants (shared with SHA-256).
+const K224: Slice[U32] = [
+	0x428a2f98 as U32, 0x71374491 as U32, 0xb5c0fbcf as U32, 0xe9b5dba5 as U32, 0x3956c25b as U32,
+	0x59f111f1 as U32, 0x923f82a4 as U32, 0xab1c5ed5 as U32, 0xd807aa98 as U32, 0x12835b01 as U32,
+	0x243185be as U32, 0x550c7dc3 as U32, 0x72be5d74 as U32, 0x80deb1fe as U32, 0x9bdc06a7 as U32,
+	0xc19bf174 as U32, 0xe49b69c1 as U32, 0xefbe4786 as U32, 0x0fc19dc6 as U32, 0x240ca1cc as U32,
+	0x2de92c6f as U32, 0x4a7484aa as U32, 0x5cb0a9dc as U32, 0x76f988da as U32, 0x983e5152 as U32,
+	0xa831c66d as U32, 0xb00327c8 as U32, 0xbf597fc7 as U32, 0xc6e00bf3 as U32, 0xd5a79147 as U32,
+	0x06ca6351 as U32, 0x14292967 as U32, 0x27b70a85 as U32, 0x2e1b2138 as U32, 0x4d2c6dfc as U32,
+	0x53380d13 as U32, 0x650a7354 as U32, 0x766a0abb as U32, 0x81c2c92e as U32, 0x92722c85 as U32,
+	0xa2bfe8a1 as U32, 0xa81a664b as U32, 0xc24b8b70 as U32, 0xc76c51a3 as U32, 0xd192e819 as U32,
+	0xd6990624 as U32, 0xf40e3585 as U32, 0x106aa070 as U32, 0x19a4c116 as U32, 0x1e376c08 as U32,
+	0x2748774c as U32, 0x34b0bcb5 as U32, 0x391c0cb3 as U32, 0x4ed8aa4a as U32, 0x5b9cca4f as U32,
+	0x682e6ff3 as U32, 0x748f82ee as U32, 0x78a5636f as U32, 0x84c87814 as U32, 0x8cc70208 as U32,
+	0x90befffa as U32, 0xa4506ceb as U32, 0xbef9a3f7 as U32, 0xc67178f2 as U32
+]
+
+struct Sha224State {
+	h0: U32
+	h1: U32
+	h2: U32
+	h3: U32
+	h4: U32
+	h5: U32
+	h6: U32
+	h7: U32
+	buf: Array[U8, 64]
+	bufLen: I64
+	totalBytes: U64
+}
+
+fun Sha224StateNew() -> Sha224State {
+	// FIPS 180-4 §5.3.2 SHA-224 initial hash values.
+	Sha224State{
+		h0: 0xc1059ed8 as U32
+		h1: 0x367cd507 as U32
+		h2: 0x3070dd17 as U32
+		h3: 0xf70e5939 as U32
+		h4: 0xffc00b31 as U32
+		h5: 0x68581511 as U32
+		h6: 0x64f98fa7 as U32
+		h7: 0xbefa4fa4 as U32
+		buf: Array.Zero()
+		bufLen: 0
+		totalBytes: 0 as U64
+	}
+}
+
+fun Sha224CompressWords(var st: Sha224State, var w: Array[U32, 64]) {
+	var j: I64 = 16
+	for j < 64 {
+		let w15 = w[j - 15]
+		let w2 = w[j - 2]
+		let s0 = ShaRotr32(w15, 7 as U32) ^ ShaRotr32(w15, 18 as U32) ^ (w15 >> 3)
+		let s1 = ShaRotr32(w2, 17 as U32) ^ ShaRotr32(w2, 19 as U32) ^ (w2 >> 10)
+		w.Set(j, w[j - 16] + s0 + w[j - 7] + s1)
+		j += 1
+	}
+	var a = st.h0
+	var b = st.h1
+	var c = st.h2
+	var d = st.h3
+	var e = st.h4
+	var f = st.h5
+	var g = st.h6
+	var hh = st.h7
+	j = 0
+	for j < 64 {
+		let bigS1 = ShaRotr32(e, 6 as U32) ^ ShaRotr32(e, 11 as U32) ^ ShaRotr32(e, 25 as U32)
+		let ch = (e & f) ^ ((e ^ (0xFFFFFFFF as U32)) & g)
+		let temp1 = hh + bigS1 + ch + K224[j] + w[j]
+		let bigS0 = ShaRotr32(a, 2 as U32) ^ ShaRotr32(a, 13 as U32) ^ ShaRotr32(a, 22 as U32)
+		let maj = (a & b) ^ (a & c) ^ (b & c)
+		let temp2 = bigS0 + maj
+		hh = g
+		g = f
+		f = e
+		e = d + temp1
+		d = c
+		c = b
+		b = a
+		a = temp1 + temp2
+		j += 1
+	}
+	st.h0 = st.h0 + a
+	st.h1 = st.h1 + b
+	st.h2 = st.h2 + c
+	st.h3 = st.h3 + d
+	st.h4 = st.h4 + e
+	st.h5 = st.h5 + f
+	st.h6 = st.h6 + g
+	st.h7 = st.h7 + hh
+}
+
+fun Sha224CompressBuf(var st: Sha224State) {
+	var w: Array[U32, 64] = Array.Zero()
+	let b = st.buf
+	var i: I64 = 0
+	for i < 16 {
+		let o = i * 4
+		w.Set(i, ((b[o] as U32) << 24) | ((b[o + 1] as U32) << 16) | ((b[o + 2] as U32) << 8) | (b[o + 3] as U32))
+		i += 1
+	}
+	Sha224CompressWords(var st, var w)
+	st.bufLen = 0
+}
+
+fun Sha224CompressList(var st: Sha224State, data: List[U8], off: I64) {
+	var w: Array[U32, 64] = Array.Zero()
+	var i: I64 = 0
+	for i < 16 {
+		let o = off + i * 4
+		w.Set(
+			i,
+			((data[o] as U32) << 24) | ((data[o + 1] as U32) << 16) | ((data[o + 2] as U32) << 8) | (data[o + 3] as U32)
+		)
+		i += 1
+	}
+	Sha224CompressWords(var st, var w)
+}
+
+fun Sha224Update(var st: Sha224State, data: List[U8]) {
+	let n = data.Len()
+	if n == 0 {
+		return
+	}
+	st.totalBytes = st.totalBytes + n as U64
+	var off: I64 = 0
+	if st.bufLen > 0 {
+		for st.bufLen < 64 && off < n {
+			st.buf.Set(st.bufLen, data[off])
+			st.bufLen += 1
+			off += 1
+		}
+		if st.bufLen == 64 {
+			Sha224CompressBuf(var st)
+		}
+	}
+	for off + 64 <= n {
+		Sha224CompressList(var st, data, off)
+		off += 64
+	}
+	for off < n {
+		st.buf.Set(st.bufLen, data[off])
+		st.bufLen += 1
+		off += 1
+	}
+}
+
+fun Sha224UpdateString(var st: Sha224State, s: String) {
+	let n = s.Len()
+	if n == 0 {
+		return
+	}
+	st.totalBytes = st.totalBytes + n as U64
+	var off: I64 = 0
+	if st.bufLen > 0 {
+		for st.bufLen < 64 && off < n {
+			st.buf.Set(st.bufLen, s.ByteAt(off))
+			st.bufLen += 1
+			off += 1
+		}
+		if st.bufLen == 64 {
+			Sha224CompressBuf(var st)
+		}
+	}
+	for off + 64 <= n {
+		var i: I64 = 0
+		for i < 64 {
+			st.buf.Set(i, s.ByteAt(off + i))
+			i += 1
+		}
+		Sha224CompressBuf(var st)
+		off += 64
+	}
+	for off < n {
+		st.buf.Set(st.bufLen, s.ByteAt(off))
+		st.bufLen += 1
+		off += 1
+	}
+}
+
+fun Sha224Finalize(stIn: Sha224State) -> List[U8] {
+	var st = stIn
+	let bitLen = st.totalBytes * 8 as U64
+	st.buf.Set(st.bufLen, 0x80 as U8)
+	st.bufLen += 1
+	if st.bufLen > 56 {
+		for st.bufLen < 64 {
+			st.buf.Set(st.bufLen, 0 as U8)
+			st.bufLen += 1
+		}
+		Sha224CompressBuf(var st)
+	}
+	for st.bufLen < 56 {
+		st.buf.Set(st.bufLen, 0 as U8)
+		st.bufLen += 1
+	}
+	st.buf.Set(56, ((bitLen >> 56) & (0xFF as U64)) as U8)
+	st.buf.Set(57, ((bitLen >> 48) & (0xFF as U64)) as U8)
+	st.buf.Set(58, ((bitLen >> 40) & (0xFF as U64)) as U8)
+	st.buf.Set(59, ((bitLen >> 32) & (0xFF as U64)) as U8)
+	st.buf.Set(60, ((bitLen >> 24) & (0xFF as U64)) as U8)
+	st.buf.Set(61, ((bitLen >> 16) & (0xFF as U64)) as U8)
+	st.buf.Set(62, ((bitLen >> 8) & (0xFF as U64)) as U8)
+	st.buf.Set(63, (bitLen & (0xFF as U64)) as U8)
+	Sha224CompressBuf(var st)
+	let out = List[U8].WithCapacity(28)
+	let hs: Array[U32, 7] = [st.h0, st.h1, st.h2, st.h3, st.h4, st.h5, st.h6]
+	var i: I64 = 0
+	for i < 7 {
+		let hv = hs[i]
+		out.Push(((hv >> 24) & (255 as U32)) as U8)
+		out.Push(((hv >> 16) & (255 as U32)) as U8)
+		out.Push(((hv >> 8) & (255 as U32)) as U8)
+		out.Push((hv & (255 as U32)) as U8)
+		i += 1
+	}
+	out
+}
+
+/// Streaming FIPS 180-4 SHA-224 hash state supporting incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Sha224Hasher {
+	state: Sha224State
+}
+
+def Sha224Hasher {
+	/// Creates a new SHA-224 streaming hasher.
+	pub fun New() -> Sha224Hasher {
+		Sha224Hasher{ state: Sha224StateNew() }
+	}
+
+	/// Resets this hasher back to its initial state.
+	pub fun Reset(var self) {
+		self.state = Sha224StateNew()
+	}
+
+	/// Feeds raw bytes into the SHA-224 state.
+	pub fun Update(var self, data: List[U8]) {
+		Sha224Update(var self.state, data)
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the SHA-224 state.
+	pub fun UpdateString(var self, s: String) {
+		Sha224UpdateString(var self.state, s)
+	}
+
+	/// Computes the 28-byte SHA-224 digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		Sha224Finalize(self.state)
+	}
+
+	/// Computes the lowercase 56-character hex SHA-224 digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(Sha224Finalize(self.state))
+	}
+}
+
+/// Computes the FIPS 180-4 SHA-224 digest of raw `data` as 28 bytes.
+pub fun Sha224Bytes(data: List[U8]) -> List[U8] {
+	var st = Sha224StateNew()
+	Sha224Update(var st, data)
+	Sha224Finalize(st)
+}
+
+/// Computes the FIPS 180-4 SHA-224 digest of raw `data` as a 56-character lowercase hex string.
+pub fun Sha224Hex(data: List[U8]) -> String {
+	BytesToHex(Sha224Bytes(data))
+}
+
+/// Computes the RFC 2104 HMAC-SHA224 tag of `msg` under `key` (28 bytes).
+pub fun HmacSha224Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
+	var kPrime: Array[U8, 64] = Array.Zero()
+	if key.Len() > 64 {
+		let hashed = Sha224Bytes(key)
+		var i: I64 = 0
+		for i < hashed.Len() {
+			kPrime.Set(i, hashed[i])
+			i += 1
+		}
+	} else {
+		var i: I64 = 0
+		for i < key.Len() {
+			kPrime.Set(i, key[i])
+			i += 1
+		}
+	}
+	let ipad = List[U8].WithCapacity(64)
+	let opad = List[U8].WithCapacity(64)
+	var i: I64 = 0
+	for i < 64 {
+		ipad.Push(kPrime[i] ^ HMAC_IPAD_BYTE)
+		opad.Push(kPrime[i] ^ HMAC_OPAD_BYTE)
+		i += 1
+	}
+	var inner = Sha224StateNew()
+	Sha224Update(var inner, ipad)
+	Sha224Update(var inner, msg)
+	let innerHash = Sha224Finalize(inner)
+	var outer = Sha224StateNew()
+	Sha224Update(var outer, opad)
+	Sha224Update(var outer, innerHash)
+	let tag = Sha224Finalize(outer)
+	var zi: I64 = 0
+	for zi < 64 {
+		kPrime.Set(zi, 0 as U8)
+		ipad.Set(zi, 0 as U8)
+		opad.Set(zi, 0 as U8)
+		zi += 1
+	}
+	tag
+}
+
+/// Computes the RFC 2104 HMAC-SHA224 tag of `msg` under `key` as a 56-character lowercase hex string.
+pub fun HmacSha224Hex(key: List[U8], msg: List[U8]) -> String {
+	BytesToHex(HmacSha224Bytes(key, msg))
+}

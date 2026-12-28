@@ -1,0 +1,313 @@
+//! Pure-Lin BLAKE2s (RFC 7693) supporting BLAKE2s-256, BLAKE2s-128, and keyed MACs.
+
+// RFC 7693 §2.6 initialization vector.
+const BLAKE2S_IV: Slice[U32] = [
+	0x6a09e667 as U32, 0xbb67ae85 as U32, 0x3c6ef372 as U32, 0xa54ff53a as U32, 0x510e527f as U32,
+	0x9b05688c as U32, 0x1f83d9ab as U32, 0x5be0cd19 as U32
+]
+
+// RFC 7693 §2.7 message word permutation schedule (10 rounds x 16 entries).
+const BLAKE2S_SIGMA: Slice[I64] = [
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2,
+	11, 7, 5, 3, 11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4, 7, 9, 3, 1, 13, 12, 11, 14,
+	2, 6, 5, 10, 4, 0, 15, 8, 9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13, 2, 12, 6, 10, 0,
+	11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9, 12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11, 13,
+	11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10, 6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4,
+	10, 5, 10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0
+]
+
+fun Blake2sG(var v: Array[U32, 16], a: I64, b: I64, c: I64, d: I64, x: U32, y: U32) {
+	v.Set(a, v[a] + v[b] + x)
+	v.Set(d, ShaRotr32(v[d] ^ v[a], 16 as U32))
+	v.Set(c, v[c] + v[d])
+	v.Set(b, ShaRotr32(v[b] ^ v[c], 12 as U32))
+	v.Set(a, v[a] + v[b] + y)
+	v.Set(d, ShaRotr32(v[d] ^ v[a], 8 as U32))
+	v.Set(c, v[c] + v[d])
+	v.Set(b, ShaRotr32(v[b] ^ v[c], 7 as U32))
+}
+
+/// Streaming RFC 7693 BLAKE2s hash/MAC state supporting 1..=32-byte digests, optional 0..=32-byte keys,
+/// incremental `Update` / `UpdateString`, non-destructive `Finalize`, and `Reset`.
+pub struct Blake2sHasher {
+	h: Array[U32, 8]
+	buf: Array[U8, 64]
+	bufLen: I64
+	tLo: U64
+	tHi: U64
+	outLen: I64
+	keyLen: I64
+	keyBlock: Array[U8, 64]
+}
+
+fun Blake2sInit(outLen: I64, key: List[U8], keyLen: I64) -> Blake2sHasher {
+	var h: Array[U32, 8] = Array.Zero()
+	var i: I64 = 0
+	for i < 8 {
+		h.Set(i, BLAKE2S_IV[i])
+		i += 1
+	}
+	// RFC 7693 §2.5 parameter block word 0: fanout=1, depth=1, keyLen, digestLen.
+	let param0 = (0x01010000 as U32) ^ ((keyLen as U32) << 8) ^ (outLen as U32)
+	h.Set(0, h[0] ^ param0)
+	var keyBlock: Array[U8, 64] = Array.Zero()
+	i = 0
+	for i < keyLen {
+		keyBlock.Set(i, key[i])
+		i += 1
+	}
+	let bufLen = if keyLen > 0 { 64 } else { 0 }
+	Blake2sHasher{
+		h: h
+		buf: keyBlock
+		bufLen: bufLen
+		tLo: 0 as U64
+		tHi: 0 as U64
+		outLen: outLen
+		keyLen: keyLen
+		keyBlock: keyBlock
+	}
+}
+
+def Blake2sHasher {
+	fun AddCount(var self, inc: U64) {
+		let prev = self.tLo
+		self.tLo = prev + inc
+		if self.tLo < prev {
+			self.tHi = self.tHi + 1 as U64
+		}
+	}
+
+	fun CompressWords(var self, m: Array[U32, 16], isLast: Bool) {
+		var v: Array[U32, 16] = Array.Zero()
+		var i: I64 = 0
+		for i < 8 {
+			v.Set(i, self.h[i])
+			v.Set(i + 8, BLAKE2S_IV[i])
+			i += 1
+		}
+		v.Set(12, v[12] ^ (self.tLo as U32))
+		v.Set(13, v[13] ^ ((self.tLo >> 32) as U32))
+		if isLast {
+			v.Set(14, v[14] ^ (0xFFFFFFFF as U32))
+		}
+		var r: I64 = 0
+		for r < 10 {
+			let s = r * 16
+			Blake2sG(var v, 0, 4, 8, 12, m[BLAKE2S_SIGMA[s + 0]], m[BLAKE2S_SIGMA[s + 1]])
+			Blake2sG(var v, 1, 5, 9, 13, m[BLAKE2S_SIGMA[s + 2]], m[BLAKE2S_SIGMA[s + 3]])
+			Blake2sG(var v, 2, 6, 10, 14, m[BLAKE2S_SIGMA[s + 4]], m[BLAKE2S_SIGMA[s + 5]])
+			Blake2sG(var v, 3, 7, 11, 15, m[BLAKE2S_SIGMA[s + 6]], m[BLAKE2S_SIGMA[s + 7]])
+			Blake2sG(var v, 0, 5, 10, 15, m[BLAKE2S_SIGMA[s + 8]], m[BLAKE2S_SIGMA[s + 9]])
+			Blake2sG(var v, 1, 6, 11, 12, m[BLAKE2S_SIGMA[s + 10]], m[BLAKE2S_SIGMA[s + 11]])
+			Blake2sG(var v, 2, 7, 8, 13, m[BLAKE2S_SIGMA[s + 12]], m[BLAKE2S_SIGMA[s + 13]])
+			Blake2sG(var v, 3, 4, 9, 14, m[BLAKE2S_SIGMA[s + 14]], m[BLAKE2S_SIGMA[s + 15]])
+			r += 1
+		}
+		i = 0
+		for i < 8 {
+			self.h.Set(i, self.h[i] ^ v[i] ^ v[i + 8])
+			i += 1
+		}
+	}
+
+	fun CompressBuf(var self, isLast: Bool) {
+		var m: Array[U32, 16] = Array.Zero()
+		let b = self.buf
+		var i: I64 = 0
+		for i < 16 {
+			let o = i * 4
+			m.Set(i, (b[o] as U32) | ((b[o + 1] as U32) << 8) | ((b[o + 2] as U32) << 16) | ((b[o + 3] as U32) << 24))
+			i += 1
+		}
+		self.CompressWords(m, isLast)
+	}
+
+	fun CompressList(var self, data: List[U8], off: I64) {
+		var m: Array[U32, 16] = Array.Zero()
+		var i: I64 = 0
+		for i < 16 {
+			let o = off + i * 4
+			m.Set(
+				i,
+				(data[o] as U32) | ((data[o + 1] as U32) << 8) | ((data[o + 2] as U32) << 16) |
+					((data[o + 3] as U32) << 24)
+			)
+			i += 1
+		}
+		self.CompressWords(m, false)
+	}
+
+	/// Creates a new unkeyed BLAKE2s-256 (32-byte digest) streaming hasher.
+	pub fun New() -> Blake2sHasher {
+		let empty: List[U8] = []
+		Blake2sInit(32, empty, 0)
+	}
+
+	/// Creates a new unkeyed BLAKE2s streaming hasher with digest length in `1..=32`.
+	pub fun NewWithLen(outLen: I64) -> Blake2sHasher ! HmacError {
+		if outLen < 1 || outLen > 32 {
+			return .Err(HmacError.New(.InvalidLength, "blake2s: digest length must be in 1..=32"))
+		}
+		let empty: List[U8] = []
+		.Ok(Blake2sInit(outLen, empty, 0))
+	}
+
+	/// Creates a new keyed BLAKE2s streaming hasher (`key.Len() <= 32`, `1 <= outLen <= 32`).
+	pub fun NewKeyed(key: List[U8], outLen: I64) -> Blake2sHasher ! HmacError {
+		if key.Len() > 32 {
+			return .Err(HmacError.New(.InvalidKey, "blake2s: key length must be in 0..=32"))
+		}
+		if outLen < 1 || outLen > 32 {
+			return .Err(HmacError.New(.InvalidLength, "blake2s: digest length must be in 1..=32"))
+		}
+		.Ok(Blake2sInit(outLen, key, key.Len()))
+	}
+
+	/// Resets this hasher back to its initial state (preserving digest length and key).
+	pub fun Reset(var self) {
+		var i: I64 = 0
+		for i < 8 {
+			self.h.Set(i, BLAKE2S_IV[i])
+			i += 1
+		}
+		let param0 = (0x01010000 as U32) ^ ((self.keyLen as U32) << 8) ^ (self.outLen as U32)
+		self.h.Set(0, self.h[0] ^ param0)
+		self.tLo = 0 as U64
+		self.tHi = 0 as U64
+		if self.keyLen > 0 {
+			self.buf = self.keyBlock
+			self.bufLen = 64
+		} else {
+			self.buf = Array.Zero()
+			self.bufLen = 0
+		}
+	}
+
+	/// Feeds raw bytes into the BLAKE2s state.
+	pub fun Update(var self, data: List[U8]) {
+		let n = data.Len()
+		if n == 0 {
+			return
+		}
+		var off: I64 = 0
+		if self.bufLen == 64 {
+			self.AddCount(64 as U64)
+			self.CompressBuf(false)
+			self.bufLen = 0
+		} else if self.bufLen > 0 {
+			for self.bufLen < 64 && off < n {
+				self.buf.Set(self.bufLen, data[off])
+				self.bufLen += 1
+				off += 1
+			}
+			if self.bufLen == 64 && off < n {
+				self.AddCount(64 as U64)
+				self.CompressBuf(false)
+				self.bufLen = 0
+			}
+		}
+		// Leave at least 1 byte in `buf` so the final block is always compressed with `isLast = true`.
+		for off + 64 < n {
+			self.AddCount(64 as U64)
+			self.CompressList(data, off)
+			off += 64
+		}
+		for off < n {
+			self.buf.Set(self.bufLen, data[off])
+			self.bufLen += 1
+			off += 1
+		}
+	}
+
+	/// Feeds the raw UTF-8 bytes of `s` into the BLAKE2s state.
+	pub fun UpdateString(var self, s: String) {
+		let n = s.Len()
+		if n == 0 {
+			return
+		}
+		var off: I64 = 0
+		if self.bufLen == 64 {
+			self.AddCount(64 as U64)
+			self.CompressBuf(false)
+			self.bufLen = 0
+		} else if self.bufLen > 0 {
+			for self.bufLen < 64 && off < n {
+				self.buf.Set(self.bufLen, s.ByteAt(off))
+				self.bufLen += 1
+				off += 1
+			}
+			if self.bufLen == 64 && off < n {
+				self.AddCount(64 as U64)
+				self.CompressBuf(false)
+				self.bufLen = 0
+			}
+		}
+		for off + 64 < n {
+			var i: I64 = 0
+			for i < 64 {
+				self.buf.Set(i, s.ByteAt(off + i))
+				i += 1
+			}
+			self.AddCount(64 as U64)
+			self.CompressBuf(false)
+			self.bufLen = 0
+			off += 64
+		}
+		for off < n {
+			self.buf.Set(self.bufLen, s.ByteAt(off))
+			self.bufLen += 1
+			off += 1
+		}
+	}
+
+	/// Computes the digest without mutating this hasher.
+	pub fun Finalize(self) -> List[U8] {
+		var st = self
+		st.AddCount(st.bufLen as U64)
+		var zi = st.bufLen
+		for zi < 64 {
+			st.buf.Set(zi, 0 as U8)
+			zi += 1
+		}
+		st.CompressBuf(true)
+		let out = List[U8].WithCapacity(st.outLen)
+		var i: I64 = 0
+		for i < st.outLen {
+			let word = st.h[i / 4]
+			let shift = (i % 4 * 8) as U32
+			out.Push(((word >> shift) & (0xFF as U32)) as U8)
+			i += 1
+		}
+		out
+	}
+
+	/// Computes the lowercase hex digest without mutating this hasher.
+	pub fun FinalizeHex(self) -> String {
+		BytesToHex(self.Finalize())
+	}
+}
+
+/// Computes the unkeyed RFC 7693 BLAKE2s-256 digest of `data` (32 bytes).
+pub fun Blake2s256(data: List[U8]) -> List[U8] {
+	var h = Blake2sHasher.New()
+	h.Update(data)
+	h.Finalize()
+}
+
+/// Computes the keyed RFC 7693 BLAKE2s-256 MAC of `data` under `key` (32 bytes).
+/// Keys longer than 32 bytes are truncated to 32 bytes; use `Blake2sHasher.NewKeyed` for strict length validation.
+pub fun Blake2s256Keyed(key: List[U8], data: List[U8]) -> List[U8] {
+	let keyLen = if key.Len() > 32 { 32 } else { key.Len() }
+	var h = Blake2sInit(32, key, keyLen)
+	h.Update(data)
+	h.Finalize()
+}
+
+/// Computes the unkeyed RFC 7693 BLAKE2s-128 digest of `data` (16 bytes).
+pub fun Blake2s128(data: List[U8]) -> List[U8] {
+	let empty: List[U8] = []
+	var h = Blake2sInit(16, empty, 0)
+	h.Update(data)
+	h.Finalize()
+}

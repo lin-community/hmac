@@ -1,12 +1,6 @@
-//! Pure-Lin SHA-512, SHA-384, SHA-256, HMAC (RFC 2104), constant-time verification, and HKDF (RFC 5869).
+//! Pure-Lin SHA-224/256/384/512, MD5, BLAKE2s, HMAC (RFC 2104/2202/4231), constant-time verification, and HKDF (RFC 5869).
 
 import std.crypto
-
-// FIPS 180-4 §4.2.2 SHA-256 round constants in .rodata (no per-block heap allocation)
-const K256: Slice[U32] = [0x428a2f98 as U32, 0x71374491 as U32, 0xb5c0fbcf as U32, 0xe9b5dba5 as U32, 0x3956c25b as U32, 0x59f111f1 as U32, 0x923f82a4 as U32, 0xab1c5ed5 as U32, 0xd807aa98 as U32, 0x12835b01 as U32, 0x243185be as U32, 0x550c7dc3 as U32, 0x72be5d74 as U32, 0x80deb1fe as U32, 0x9bdc06a7 as U32, 0xc19bf174 as U32, 0xe49b69c1 as U32, 0xefbe4786 as U32, 0x0fc19dc6 as U32, 0x240ca1cc as U32, 0x2de92c6f as U32, 0x4a7484aa as U32, 0x5cb0a9dc as U32, 0x76f988da as U32, 0x983e5152 as U32, 0xa831c66d as U32, 0xb00327c8 as U32, 0xbf597fc7 as U32, 0xc6e00bf3 as U32, 0xd5a79147 as U32, 0x06ca6351 as U32, 0x14292967 as U32, 0x27b70a85 as U32, 0x2e1b2138 as U32, 0x4d2c6dfc as U32, 0x53380d13 as U32, 0x650a7354 as U32, 0x766a0abb as U32, 0x81c2c92e as U32, 0x92722c85 as U32, 0xa2bfe8a1 as U32, 0xa81a664b as U32, 0xc24b8b70 as U32, 0xc76c51a3 as U32, 0xd192e819 as U32, 0xd6990624 as U32, 0xf40e3585 as U32, 0x106aa070 as U32, 0x19a4c116 as U32, 0x1e376c08 as U32, 0x2748774c as U32, 0x34b0bcb5 as U32, 0x391c0cb3 as U32, 0x4ed8aa4a as U32, 0x5b9cca4f as U32, 0x682e6ff3 as U32, 0x748f82ee as U32, 0x78a5636f as U32, 0x84c87814 as U32, 0x8cc70208 as U32, 0x90befffa as U32, 0xa4506ceb as U32, 0xbef9a3f7 as U32, 0xc67178f2 as U32]
-
-// FIPS 180-4 §4.2.3 SHA-384/SHA-512 round constants in .rodata
-const K512: Slice[U64] = [0x428a2f98d728ae22 as U64, 0x7137449123ef65cd as U64, 0xb5c0fbcfec4d3b2f as U64, 0xe9b5dba58189dbbc as U64, 0x3956c25bf348b538 as U64, 0x59f111f1b605d019 as U64, 0x923f82a4af194f9b as U64, 0xab1c5ed5da6d8118 as U64, 0xd807aa98a3030242 as U64, 0x12835b0145706fbe as U64, 0x243185be4ee4b28c as U64, 0x550c7dc3d5ffb4e2 as U64, 0x72be5d74f27b896f as U64, 0x80deb1fe3b1696b1 as U64, 0x9bdc06a725c71235 as U64, 0xc19bf174cf692694 as U64, 0xe49b69c19ef14ad2 as U64, 0xefbe4786384f25e3 as U64, 0x0fc19dc68b8cd5b5 as U64, 0x240ca1cc77ac9c65 as U64, 0x2de92c6f592b0275 as U64, 0x4a7484aa6ea6e483 as U64, 0x5cb0a9dcbd41fbd4 as U64, 0x76f988da831153b5 as U64, 0x983e5152ee66dfab as U64, 0xa831c66d2db43210 as U64, 0xb00327c898fb213f as U64, 0xbf597fc7beef0ee4 as U64, 0xc6e00bf33da88fc2 as U64, 0xd5a79147930aa725 as U64, 0x06ca6351e003826f as U64, 0x142929670a0e6e70 as U64, 0x27b70a8546d22ffc as U64, 0x2e1b21385c26c926 as U64, 0x4d2c6dfc5ac42aed as U64, 0x53380d139d95b3df as U64, 0x650a73548baf63de as U64, 0x766a0abb3c77b2a8 as U64, 0x81c2c92e47edaee6 as U64, 0x92722c851482353b as U64, 0xa2bfe8a14cf10364 as U64, 0xa81a664bbc423001 as U64, 0xc24b8b70d0f89791 as U64, 0xc76c51a30654be30 as U64, 0xd192e819d6ef5218 as U64, 0xd69906245565a910 as U64, 0xf40e35855771202a as U64, 0x106aa07032bbd1b8 as U64, 0x19a4c116b8d2d0c8 as U64, 0x1e376c085141ab53 as U64, 0x2748774cdf8eeb99 as U64, 0x34b0bcb5e19b48a8 as U64, 0x391c0cb3c5c95a63 as U64, 0x4ed8aa4ae3418acb as U64, 0x5b9cca4f7763e373 as U64, 0x682e6ff3d6b2b8a3 as U64, 0x748f82ee5defb2fc as U64, 0x78a5636f43172f60 as U64, 0x84c87814a1f0ab72 as U64, 0x8cc702081a6439ec as U64, 0x90befffa23631e28 as U64, 0xa4506cebde82bde9 as U64, 0xbef9a3f7b2c67915 as U64, 0xc67178f2e372532b as U64, 0xca273eceea26619c as U64, 0xd186b8c721c0c207 as U64, 0xeada7dd6cde0eb1e as U64, 0xf57d4f7fee6ed178 as U64, 0x06f067aa72176fba as U64, 0x0a637dc5a2c898a6 as U64, 0x113f9804bef90dae as U64, 0x1b710b35131c471b as U64, 0x28db77f523047d84 as U64, 0x32caab7b40c72493 as U64, 0x3c9ebe0a15c9bebc as U64, 0x431d67c49c100d4c as U64, 0x4cc5d4becb3e42b6 as U64, 0x597f299cfc657e2a as U64, 0x5fcb6fab3ad6faec as U64, 0x6c44198c4a475817 as U64]
 
 // RFC 2104 §2: HMAC inner and outer padding bytes
 const HMAC_IPAD_BYTE: U8 = 0x36 as U8
@@ -17,15 +11,17 @@ pub enum HmacAlg {
 	Sha256
 	Sha384
 	Sha512
+	Sha224
 }
 
 def HmacAlg {
-	/// Returns the hash output length in bytes (`32`, `48`, or `64`).
+	/// Returns the hash output length in bytes (`28`, `32`, `48`, or `64`).
 	pub fun DigestLen(self) -> I64 {
 		match self {
 			.Sha256 => 32
 			.Sha384 => 48
 			.Sha512 => 64
+			.Sha224 => 28
 		}
 	}
 
@@ -35,6 +31,7 @@ def HmacAlg {
 			.Sha256 => 64
 			.Sha384 => 128
 			.Sha512 => 128
+			.Sha224 => 64
 		}
 	}
 }
@@ -65,16 +62,22 @@ pub fun BytesToHex(bytes: List[U8]) -> String {
 	let sb = StringBuilder.New()
 	for b in bytes {
 		let v = b as I64
-		sb.AppendByte(hex.ByteAt(v >> 4 & 15))
+		sb.AppendByte(hex.ByteAt((v >> 4) & 15))
 		sb.AppendByte(hex.ByteAt(v & 15))
 	}
 	sb.Build()
 }
 
 fun HexVal(b: U8) -> I64 {
-	if b >= b'0' && b <= b'9' { return (b - b'0') as I64 }
-	if b >= b'a' && b <= b'f' { return (b - b'a') as I64 + 10 }
-	if b >= b'A' && b <= b'F' { return (b - b'A') as I64 + 10 }
+	if b >= b'0' && b <= b'9' {
+		return (b - b'0') as I64
+	}
+	if b >= b'a' && b <= b'f' {
+		return (b - b'a') as I64 + 10
+	}
+	if b >= b'A' && b <= b'F' {
+		return (b - b'A') as I64 + 10
+	}
 	-1
 }
 
@@ -91,18 +94,14 @@ pub fun HexToBytes(hex: String) -> List[U8] ! HmacError {
 		if hi < 0 || lo < 0 {
 			return .Err(HmacError.New(.InvalidHex, "hex: invalid hex digit"))
 		}
-		out.Push((hi << 4 | lo) as U8)
+		out.Push(((hi << 4) | lo) as U8)
 		i += 2
 	}
 	.Ok(out)
 }
 
 fun ShaRotr32(x: U32, n: U32) -> U32 {
-	x >> n | x << 32 as U32 - n
-}
-
-fun ShaRotr64(x: U64, n: U64) -> U64 {
-	x >> n | x << 64 as U64 - n
+	(x >> n) | (x << (32 as U32 - n))
 }
 
 // ============================================================================
@@ -112,8 +111,10 @@ fun ShaRotr64(x: U64, n: U64) -> U64 {
 /// Streaming RFC 2104 HMAC state supporting incremental `Update` / `UpdateString` and non-destructive `Finalize`.
 pub struct HmacHasher {
 	alg: HmacAlg
+	sha224Inner: Sha224State
 	sha256Inner: Sha256State
 	sha512Inner: Sha512State
+	sha224Outer: Sha224State
 	sha256Outer: Sha256State
 	sha512Outer: Sha512State
 }
@@ -146,6 +147,21 @@ def HmacHasher {
 			i += 1
 		}
 		let hasher = match alg {
+			.Sha224 => {
+				var inner = Sha224StateNew()
+				Sha224Update(var inner, ipad)
+				var outer = Sha224StateNew()
+				Sha224Update(var outer, opad)
+				HmacHasher{
+					alg: alg
+					sha224Inner: inner
+					sha256Inner: Sha256StateNew()
+					sha512Inner: Sha512StateNew(true)
+					sha224Outer: outer
+					sha256Outer: Sha256StateNew()
+					sha512Outer: Sha512StateNew(true)
+				}
+			}
 			.Sha256 => {
 				var inner = Sha256StateNew()
 				Sha256Update(var inner, ipad)
@@ -153,8 +169,10 @@ def HmacHasher {
 				Sha256Update(var outer, opad)
 				HmacHasher{
 					alg: alg
+					sha224Inner: Sha224StateNew()
 					sha256Inner: inner
 					sha512Inner: Sha512StateNew(true)
+					sha224Outer: Sha224StateNew()
 					sha256Outer: outer
 					sha512Outer: Sha512StateNew(true)
 				}
@@ -166,8 +184,10 @@ def HmacHasher {
 				Sha512Update(var outer, opad)
 				HmacHasher{
 					alg: alg
+					sha224Inner: Sha224StateNew()
 					sha256Inner: Sha256StateNew()
 					sha512Inner: inner
+					sha224Outer: Sha224StateNew()
 					sha256Outer: Sha256StateNew()
 					sha512Outer: outer
 				}
@@ -179,8 +199,10 @@ def HmacHasher {
 				Sha512Update(var outer, opad)
 				HmacHasher{
 					alg: alg
+					sha224Inner: Sha224StateNew()
 					sha256Inner: Sha256StateNew()
 					sha512Inner: inner
+					sha224Outer: Sha224StateNew()
 					sha256Outer: Sha256StateNew()
 					sha512Outer: outer
 				}
@@ -204,6 +226,7 @@ def HmacHasher {
 	/// Feeds raw message bytes into the HMAC state.
 	pub fun Update(var self, data: List[U8]) {
 		match self.alg {
+			.Sha224 => Sha224Update(var self.sha224Inner, data)
 			.Sha256 => Sha256Update(var self.sha256Inner, data)
 			.Sha384 => Sha512Update(var self.sha512Inner, data)
 			.Sha512 => Sha512Update(var self.sha512Inner, data)
@@ -213,6 +236,7 @@ def HmacHasher {
 	/// Feeds UTF-8 bytes of `s` into the HMAC state without copying the whole string to a byte list.
 	pub fun UpdateString(var self, s: String) {
 		match self.alg {
+			.Sha224 => Sha224UpdateString(var self.sha224Inner, s)
 			.Sha256 => Sha256UpdateString(var self.sha256Inner, s)
 			.Sha384 => Sha512UpdateString(var self.sha512Inner, s)
 			.Sha512 => Sha512UpdateString(var self.sha512Inner, s)
@@ -222,6 +246,12 @@ def HmacHasher {
 	/// Computes the final HMAC tag without mutating this hasher's state.
 	pub fun Finalize(self) -> List[U8] {
 		match self.alg {
+			.Sha224 => {
+				let innerHash = Sha224Finalize(self.sha224Inner)
+				var outer = self.sha224Outer
+				Sha224Update(var outer, innerHash)
+				Sha224Finalize(outer)
+			}
 			.Sha256 => {
 				let innerHash = Sha256Finalize(self.sha256Inner)
 				var outer = self.sha256Outer
@@ -257,6 +287,7 @@ fun SliceToList(s: Slice[U8]) -> List[U8] {
 /// Computes RFC 2104 HMAC for `alg` over raw byte `msg` with `key`.
 pub fun Hmac(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8] {
 	match alg {
+		.Sha224 => HmacSha224Bytes(key, msg)
 		.Sha256 => HmacSha256Bytes(key, msg)
 		.Sha384 => HmacSha384Bytes(key, msg)
 		.Sha512 => HmacSha512Bytes(key, msg)
@@ -269,6 +300,7 @@ fun HmacCore(alg: HmacAlg, key: List[U8], msg: List[U8]) -> List[U8] {
 
 fun HmacCoreString(alg: HmacAlg, key: String, msg: String) -> List[U8] {
 	match alg {
+		.Sha224 => HmacSha224Bytes(StringToBytes(key), StringToBytes(msg))
 		.Sha256 => {
 			let tag = crypto.HmacSha256(key.Bytes(), msg.Bytes())
 			SliceToList(tag.AsSlice())
@@ -334,11 +366,13 @@ pub fun HmacSha512Hex(key: String, msg: String) -> String {
 
 /// Compares two byte slices in constant time without early-exit branches on content differences.
 pub fun EqualBytes(a: List[U8], b: List[U8]) -> Bool {
-	if a.Len() != b.Len() { return false }
+	if a.Len() != b.Len() {
+		return false
+	}
 	var diff: U8 = 0 as U8
 	var i: I64 = 0
 	for i < a.Len() {
-		diff = diff | a[i] ^ b[i]
+		diff = diff | (a[i] ^ b[i])
 		i += 1
 	}
 	diff == 0 as U8
@@ -400,7 +434,9 @@ fun HkdfExpandCore(alg: HmacAlg, prk: List[U8], info: List[U8], length: I64) -> 
 		return .Err(HmacError.New(.LimitExceeded, "hkdf: output length exceeds 255 * HashLen"))
 	}
 	let okm: List[U8] = []
-	if length == 0 { return .Ok(okm) }
+	if length == 0 {
+		return .Ok(okm)
+	}
 	let n = (length + hashLen - 1) / hashLen
 	let base = HmacHasher.New(alg, prk)
 	var prev: List[U8] = []

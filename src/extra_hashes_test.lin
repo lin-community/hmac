@@ -1,0 +1,261 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+fun ExtraRepeatByte(b: U8, count: I64) -> List[U8] {
+	let out = List[U8].WithCapacity(count)
+	var i: I64 = 0
+	for i < count {
+		out.Push(b)
+		i += 1
+	}
+	out
+}
+
+fun ExtraRangeBytes(start: I64, endExclusive: I64) -> List[U8] {
+	let out: List[U8] = []
+	var v = start
+	for v < endExclusive {
+		out.Push(v as U8)
+		v += 1
+	}
+	out
+}
+
+fun ExtraPatternBytes(n: I64) -> List[U8] {
+	let out = List[U8].WithCapacity(n)
+	var i: I64 = 0
+	for i < n {
+		out.Push((i * 17 + 3 & 0xFF) as U8)
+		i += 1
+	}
+	out
+}
+
+fun ExtraSliceBytes(data: List[U8], start: I64, endExclusive: I64) -> List[U8] {
+	let out: List[U8] = []
+	var i = start
+	for i < endExclusive {
+		out.Push(data[i])
+		i += 1
+	}
+	out
+}
+
+@Test
+fun TestFips180Sha224AndHmacSha224Vectors(t: ^testing.Test) {
+	// FIPS 180-4 SHA-224 vectors
+	let empty: List[U8] = []
+	t.Equal(Sha224Bytes(empty).Len(), 28)
+	t.Equal(Sha224Hex(empty), "d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f")
+	t.Equal(Sha224Hex(StringToBytes("abc")), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7")
+	t.Equal(
+		Sha224Hex(StringToBytes("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+		"75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525"
+	)
+	t.Equal(
+		Sha224Hex(StringToBytes("abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu")),
+		"c97ca9a559850ce97a04a96def6d99a9e0e0e2ab14e6b8df265fc0b3"
+	)
+
+	// Streaming SHA-224: 1,000,000 'a' bytes, non-destructive Finalize, Reset
+	let chunkA = ExtraRepeatByte(b'a', 1000)
+	var h = Sha224Hasher.New()
+	var rep: I64 = 0
+	for rep < 1000 {
+		h.Update(chunkA)
+		rep += 1
+	}
+	t.Equal(h.FinalizeHex(), "20794655980c91d8bbb4c1ea97618a4bf03f42581948b2ee4ee7ad67")
+	t.Equal(h.FinalizeHex(), "20794655980c91d8bbb4c1ea97618a4bf03f42581948b2ee4ee7ad67")
+	h.Reset()
+	h.UpdateString("abc")
+	t.Equal(h.FinalizeHex(), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7")
+
+	// RFC 4231 HMAC-SHA224 Test Cases 1, 2, 6
+	let k1 = ExtraRepeatByte(0x0b as U8, 20)
+	let d1 = StringToBytes("Hi There")
+	t.Equal(BytesToHex(HmacSha224Bytes(k1, d1)), "896fb1128abbdf196832107cd49df33f47b4b1169912ba4f53684b22")
+	t.Equal(HmacSha224Hex(k1, d1), "896fb1128abbdf196832107cd49df33f47b4b1169912ba4f53684b22")
+
+	let k2 = StringToBytes("Jefe")
+	let d2 = StringToBytes("what do ya want for nothing?")
+	t.Equal(HmacSha224Hex(k2, d2), "a30e01098bc6dbbf45690f3a7e9e6d0f8bbea2a39e6148008fd05e44")
+
+	let k6 = ExtraRepeatByte(0xaa as U8, 131)
+	let d6 = StringToBytes("Test Using Larger Than Block-Size Key - Hash Key First")
+	t.Equal(HmacSha224Hex(k6, d6), "95e9a0db962095adaebe9b2d6f0dbce2d499f112f2d2b7273fa6870e")
+
+	// Unified HmacAlg.Sha224 and streaming HmacHasher
+	let alg = HmacAlg.Sha224
+	t.Equal(alg.DigestLen(), 28)
+	t.Equal(alg.BlockSize(), 64)
+	t.Equal(BytesToHex(Hmac(alg, k2, d2)), "a30e01098bc6dbbf45690f3a7e9e6d0f8bbea2a39e6148008fd05e44")
+	var hm = HmacHasher.New(alg, k6)
+	hm.UpdateString("Test Using Larger Than ")
+	hm.Update(StringToBytes("Block-Size Key - Hash Key First"))
+	t.Equal(BytesToHex(hm.Finalize()), "95e9a0db962095adaebe9b2d6f0dbce2d499f112f2d2b7273fa6870e")
+	t.Equal(BytesToHex(hm.Finalize()), "95e9a0db962095adaebe9b2d6f0dbce2d499f112f2d2b7273fa6870e")
+}
+
+@Test
+fun TestRfc1321Md5AndRfc2202HmacMd5Vectors(t: ^testing.Test) {
+	// RFC 1321 Appendix A.5 MD5 test vectors
+	let empty: List[U8] = []
+	t.Equal(Md5Bytes(empty).Len(), 16)
+	t.Equal(Md5Hex(empty), "d41d8cd98f00b204e9800998ecf8427e")
+	t.Equal(Md5Hex(StringToBytes("a")), "0cc175b9c0f1b6a831c399e269772661")
+	t.Equal(Md5Hex(StringToBytes("abc")), "900150983cd24fb0d6963f7d28e17f72")
+	t.Equal(Md5Hex(StringToBytes("message digest")), "f96b697d7cb7938d525a2f31aaf161d0")
+	t.Equal(Md5Hex(StringToBytes("abcdefghijklmnopqrstuvwxyz")), "c3fcd3d76192e4007dfb496cca67e13b")
+	t.Equal(
+		Md5Hex(StringToBytes("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")),
+		"d174ab98d277d9f5a5611c2c9f419d9f"
+	)
+	t.Equal(
+		Md5Hex(StringToBytes("12345678901234567890123456789012345678901234567890123456789012345678901234567890")),
+		"57edf4a22be3c955ac49da2e2107b67a"
+	)
+
+	// Streaming MD5 with 7-byte chunks, non-destructive Finalize, Reset
+	let msg = StringToBytes("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+	var h = Md5Hasher.New()
+	var off: I64 = 0
+	for off < msg.Len() {
+		let end = if off + 7 < msg.Len() {
+			off + 7
+		} else {
+			msg.Len()
+		}
+		h.Update(ExtraSliceBytes(msg, off, end))
+		off = end
+	}
+	t.Equal(h.FinalizeHex(), "d174ab98d277d9f5a5611c2c9f419d9f")
+	t.Equal(h.FinalizeHex(), "d174ab98d277d9f5a5611c2c9f419d9f")
+	h.Reset()
+	h.UpdateString("abc")
+	t.Equal(h.FinalizeHex(), "900150983cd24fb0d6963f7d28e17f72")
+
+	// RFC 2202 Section 2 HMAC-MD5 Test Cases 1, 2, 3, 4, 6, 7
+	t.Equal(
+		BytesToHex(HmacMd5Bytes(ExtraRepeatByte(0x0b as U8, 16), StringToBytes("Hi There"))),
+		"9294727a3638bb1c13f48ef8158bfc9d"
+	)
+	t.Equal(
+		BytesToHex(HmacMd5Bytes(StringToBytes("Jefe"), StringToBytes("what do ya want for nothing?"))),
+		"750c783e6ab0b503eaa86e310a5db738"
+	)
+	t.Equal(
+		BytesToHex(HmacMd5Bytes(ExtraRepeatByte(0xaa as U8, 16), ExtraRepeatByte(0xdd as U8, 50))),
+		"56be34521d144c88dbb8c733f0e8b3f6"
+	)
+	t.Equal(
+		BytesToHex(HmacMd5Bytes(ExtraRangeBytes(1, 26), ExtraRepeatByte(0xcd as U8, 50))),
+		"697eaf0aca3a3aea3a75164746ffaa79"
+	)
+	t.Equal(
+		BytesToHex(HmacMd5Bytes(
+			ExtraRepeatByte(0xaa as U8, 80),
+			StringToBytes("Test Using Larger Than Block-Size Key - Hash Key First")
+		)),
+		"6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd"
+	)
+	t.Equal(
+		BytesToHex(HmacMd5Bytes(
+			ExtraRepeatByte(0xaa as U8, 80),
+			StringToBytes("Test Using Larger Than Block-Size Key and Larger Than One Block-Size Data")
+		)),
+		"6f630fad67cda0ee1fb1f562db3aa53e"
+	)
+}
+
+@Test
+fun TestRfc7693Blake2sVectors(t: ^testing.Test) {
+	let empty: List[U8] = []
+	let abc = StringToBytes("abc")
+	let key32 = ExtraRangeBytes(0, 32)
+
+	// Unkeyed BLAKE2s-256 (RFC 7693 Appendix A)
+	t.Equal(Blake2s256(empty).Len(), 32)
+	t.Equal(BytesToHex(Blake2s256(empty)), "69217a3079908094e11121d042354a7c1f55b6482ca1a51e1b250dfd1ed0eef9")
+	t.Equal(BytesToHex(Blake2s256(abc)), "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982")
+
+	// Unkeyed BLAKE2s-128
+	t.Equal(Blake2s128(empty).Len(), 16)
+	t.Equal(BytesToHex(Blake2s128(empty)), "64550d6ffe2c0a01a14aba1eade0200c")
+	t.Equal(BytesToHex(Blake2s128(abc)), "aa4938119b1dc7b87cbad0ffd200d0ae")
+
+	// Keyed BLAKE2s-256
+	t.Equal(
+		BytesToHex(Blake2s256Keyed(key32, empty)),
+		"48a8997da407876b3d79c0d92325ad3b89cbb754d86ab71aee047ad345fd2c49"
+	)
+	t.Equal(BytesToHex(Blake2s256Keyed(key32, abc)), "a281f725754969a702f6fe36fc591b7def866e4b70173ece402fc01c064d6b65")
+	t.Equal(
+		BytesToHex(Blake2s256Keyed(key32, ExtraRangeBytes(0, 3))),
+		"1d220dbe2ee134661fdf6d9e74b41704710556f2f6e5a091b227697445dbea6b"
+	)
+
+	// Block boundaries: 64 B, 65 B, 200 B
+	t.Equal(
+		BytesToHex(Blake2s256(ExtraRangeBytes(0, 64))),
+		"56f34e8b96557e90c1f24b52d0c89d51086acf1b00f634cf1dde9233b8eaaa3e"
+	)
+	t.Equal(
+		BytesToHex(Blake2s256(ExtraRangeBytes(0, 65))),
+		"1b53ee94aaf34e4b159d48de352c7f0661d0a40edff95a0b1639b4090e974472"
+	)
+	let pat200 = ExtraPatternBytes(200)
+	t.Equal(BytesToHex(Blake2s256(pat200)), "75205abd1696e50e547d6324aae9b1823a8d1e779b6a4b34b6cb2db596bdda9a")
+
+	// Streaming BLAKE2s across chunk sizes, non-destructive Finalize, and Reset (unkeyed + keyed)
+	let chunkSizes: List[I64] = [1, 13, 64, 65]
+	var ci: I64 = 0
+	for ci < chunkSizes.Len() {
+		let cs = chunkSizes[ci]
+		var h = Blake2sHasher.New()
+		var off: I64 = 0
+		for off < pat200.Len() {
+			let end = if off + cs < pat200.Len() {
+				off + cs
+			} else {
+				pat200.Len()
+			}
+			h.Update(ExtraSliceBytes(pat200, off, end))
+			off = end
+		}
+		t.Equal(h.FinalizeHex(), "75205abd1696e50e547d6324aae9b1823a8d1e779b6a4b34b6cb2db596bdda9a")
+		t.Equal(h.FinalizeHex(), "75205abd1696e50e547d6324aae9b1823a8d1e779b6a4b34b6cb2db596bdda9a")
+		h.Reset()
+		h.UpdateString("abc")
+		t.Equal(h.FinalizeHex(), "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982")
+		ci += 1
+	}
+
+	// Keyed streaming + Reset preserves key
+	match Blake2sHasher.NewKeyed(key32, 32) {
+		.Ok(khInit) => {
+			var kh = khInit
+			kh.UpdateString("ab")
+			kh.UpdateString("c")
+			t.Equal(kh.FinalizeHex(), "a281f725754969a702f6fe36fc591b7def866e4b70173ece402fc01c064d6b65")
+			kh.Reset()
+			t.Equal(kh.FinalizeHex(), "48a8997da407876b3d79c0d92325ad3b89cbb754d86ab71aee047ad345fd2c49")
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+
+	// Validation errors
+	match Blake2sHasher.NewWithLen(0) {
+		.Ok(_) => t.Fail("expected error for digest length 0")
+		.Err(e) => t.Assert(e.kind == .InvalidLength, "expected InvalidLength for outLen=0")
+	}
+	match Blake2sHasher.NewWithLen(33) {
+		.Ok(_) => t.Fail("expected error for digest length 33")
+		.Err(e) => t.Assert(e.kind == .InvalidLength, "expected InvalidLength for outLen=33")
+	}
+	match Blake2sHasher.NewKeyed(ExtraRepeatByte(0x01 as U8, 33), 32) {
+		.Ok(_) => t.Fail("expected error for key length 33")
+		.Err(e) => t.Assert(e.kind == .InvalidKey, "expected InvalidKey for keyLen=33")
+	}
+}

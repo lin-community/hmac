@@ -51,7 +51,11 @@ fun BenchHmacHasherStreaming_1KB(b: ^testing.Bench) {
 		var h = HmacHasher.New(.Sha256, key)
 		var off: I64 = 0
 		for off < msg.Len() {
-			let end = if off + 64 < msg.Len() { off + 64 } else { msg.Len() }
+			let end = if off + 64 < msg.Len() {
+				off + 64
+			} else {
+				msg.Len()
+			}
 			h.Update(HmacBenchSub(msg, off, end))
 			off = end
 		}
