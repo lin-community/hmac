@@ -1,5 +1,6 @@
 //! Pure-Lin SHA-224/256/384/512, MD5, BLAKE2s, HMAC (RFC 2104/2202/4231), constant-time verification, and HKDF (RFC 5869).
 
+import core.mem
 import std.crypto
 
 // RFC 2104 §2: HMAC inner and outer padding bytes
@@ -131,6 +132,7 @@ def HmacHasher {
 				kPrime.Set(i, hashed[i])
 				i += 1
 			}
+			crypto.Zeroize(hashed.AsSlice())
 		} else {
 			var i: I64 = 0
 			for i < key.Len() {
@@ -208,19 +210,27 @@ def HmacHasher {
 				}
 			}
 		}
-		// Clear key-derived pads now that the initial hash states have absorbed them.
-		var zi: I64 = 0
-		for zi < blockSize {
-			kPrime.Set(zi, 0 as U8)
-			zi += 1
-		}
-		zi = 0
-		for zi < ipad.Len() {
-			ipad.Set(zi, 0 as U8)
-			opad.Set(zi, 0 as U8)
-			zi += 1
-		}
+		// Volatile-clear key-derived pads now that the initial hash states have absorbed them.
+		crypto.Zeroize(kPrime.AsSlice())
+		crypto.Zeroize(ipad.AsSlice())
+		crypto.Zeroize(opad.AsSlice())
 		hasher
+	}
+
+	/// Volatile-zeros all internal HMAC key-derived inner and outer hash states and resets to clean defaults.
+	pub fun Zeroize(var self) {
+		Sha224StateZeroize(var self.sha224Inner)
+		Sha224StateZeroize(var self.sha224Outer)
+		self.sha224Inner = Sha224StateNew()
+		self.sha224Outer = Sha224StateNew()
+		Sha256StateZeroize(var self.sha256Inner)
+		Sha256StateZeroize(var self.sha256Outer)
+		let is384 = match self.alg {
+			.Sha384 => true
+			_ => false
+		}
+		Sha512StateZeroize(var self.sha512Inner, is384)
+		Sha512StateZeroize(var self.sha512Outer, is384)
 	}
 
 	/// Feeds raw message bytes into the HMAC state.
@@ -250,28 +260,65 @@ def HmacHasher {
 				let innerHash = Sha224Finalize(self.sha224Inner)
 				var outer = self.sha224Outer
 				Sha224Update(var outer, innerHash)
-				Sha224Finalize(outer)
+				crypto.Zeroize(innerHash.AsSlice())
+				let tag = Sha224Finalize(outer)
+				Sha224StateZeroize(var outer)
+				tag
 			}
 			.Sha256 => {
 				let innerHash = Sha256Finalize(self.sha256Inner)
 				var outer = self.sha256Outer
 				Sha256Update(var outer, innerHash)
-				Sha256Finalize(outer)
+				crypto.Zeroize(innerHash.AsSlice())
+				let tag = Sha256Finalize(outer)
+				// SAFETY: `outer` is a local plain value struct; volatile-zeroing clears outer key state.
+				unsafe {
+					VolatileZeroBytes(&outer as *U8, SizeOf[Sha256State]())
+				}
+				tag
 			}
 			.Sha384 => {
 				let innerHash = Sha512Finalize(self.sha512Inner)
 				var outer = self.sha512Outer
 				Sha512Update(var outer, innerHash)
-				Sha512Finalize(outer)
+				crypto.Zeroize(innerHash.AsSlice())
+				let tag = Sha512Finalize(outer)
+				// SAFETY: `outer` is a local plain value struct; volatile-zeroing clears outer key state.
+				unsafe {
+					VolatileZeroBytes(&outer as *U8, SizeOf[Sha512State]())
+				}
+				tag
 			}
 			.Sha512 => {
 				let innerHash = Sha512Finalize(self.sha512Inner)
 				var outer = self.sha512Outer
 				Sha512Update(var outer, innerHash)
-				Sha512Finalize(outer)
+				crypto.Zeroize(innerHash.AsSlice())
+				let tag = Sha512Finalize(outer)
+				// SAFETY: `outer` is a local plain value struct; volatile-zeroing clears outer key state.
+				unsafe {
+					VolatileZeroBytes(&outer as *U8, SizeOf[Sha512State]())
+				}
+				tag
 			}
 		}
 	}
+}
+
+unsafe fun VolatileZeroBytes(ptr: *U8, n: I64) {
+	// SAFETY: caller guarantees `ptr` is pinned and valid for `n` writable bytes.
+	unsafe {
+		var i: I64 = 0
+		for i < n {
+			mem.VolatileWrite[U8](ptr + i, 0u8)
+			i += 1
+		}
+	}
+}
+
+/// Securely overwrites every byte in `buf` with zero using volatile stores (`std.crypto.Zeroize`).
+pub fun Zeroize(buf: List[U8]) {
+	crypto.Zeroize(buf.AsSlice())
 }
 
 fun SliceToList(s: Slice[U8]) -> List[U8] {
@@ -366,46 +413,80 @@ pub fun HmacSha512Hex(key: String, msg: String) -> String {
 
 /// Compares two byte slices in constant time without early-exit branches on content differences.
 pub fun EqualBytes(a: List[U8], b: List[U8]) -> Bool {
-	if a.Len() != b.Len() {
-		return false
-	}
-	var diff: U8 = 0 as U8
-	var i: I64 = 0
-	for i < a.Len() {
-		diff = diff | (a[i] ^ b[i])
-		i += 1
-	}
-	diff == 0 as U8
+	crypto.ConstantTimeEq(a.AsSlice(), b.AsSlice())
+}
+
+/// Verifies an HMAC tag for `alg` over raw `key` and `msg` in constant time.
+pub fun VerifyHmac(alg: HmacAlg, key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool {
+	let actual = Hmac(alg, key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
+}
+
+/// Verifies an HMAC-SHA224 tag over raw `key` and `msg` in constant time.
+pub fun VerifySha224Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool {
+	let actual = HmacSha224Bytes(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
+}
+
+/// Verifies an HMAC-SHA224 tag over `key` and `msg` in constant time.
+pub fun VerifySha224(key: String, msg: String, expectedMac: List[U8]) -> Bool {
+	let kb = StringToBytes(key)
+	let mb = StringToBytes(msg)
+	let ok = VerifySha224Bytes(kb, mb, expectedMac)
+	crypto.Zeroize(kb.AsSlice())
+	ok
 }
 
 /// Verifies an HMAC-SHA256 tag over raw `key` and `msg` in constant time.
 pub fun VerifySha256Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool {
-	EqualBytes(HmacSha256Bytes(key, msg), expectedMac)
+	let actual = HmacSha256Bytes(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
 }
 
 /// Verifies an HMAC-SHA256 tag over `key` and `msg` in constant time.
 pub fun VerifySha256(key: String, msg: String, expectedMac: List[U8]) -> Bool {
-	EqualBytes(HmacSha256(key, msg), expectedMac)
+	let actual = HmacSha256(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
 }
 
 /// Verifies an HMAC-SHA384 tag over raw `key` and `msg` in constant time.
 pub fun VerifySha384Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool {
-	EqualBytes(HmacSha384Bytes(key, msg), expectedMac)
+	let actual = HmacSha384Bytes(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
 }
 
 /// Verifies an HMAC-SHA384 tag over `key` and `msg` in constant time.
 pub fun VerifySha384(key: String, msg: String, expectedMac: List[U8]) -> Bool {
-	EqualBytes(HmacSha384(key, msg), expectedMac)
+	let actual = HmacSha384(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
 }
 
 /// Verifies an HMAC-SHA512 tag over raw `key` and `msg` in constant time.
 pub fun VerifySha512Bytes(key: List[U8], msg: List[U8], expectedMac: List[U8]) -> Bool {
-	EqualBytes(HmacSha512Bytes(key, msg), expectedMac)
+	let actual = HmacSha512Bytes(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
 }
 
 /// Verifies an HMAC-SHA512 tag over `key` and `msg` in constant time.
 pub fun VerifySha512(key: String, msg: String, expectedMac: List[U8]) -> Bool {
-	EqualBytes(HmacSha512(key, msg), expectedMac)
+	let actual = HmacSha512(key, msg)
+	let ok = EqualBytes(actual, expectedMac)
+	crypto.Zeroize(actual.AsSlice())
+	ok
 }
 
 fun HkdfExtractCore(alg: HmacAlg, salt: List[U8], ikm: List[U8]) -> List[U8] {
@@ -438,7 +519,7 @@ fun HkdfExpandCore(alg: HmacAlg, prk: List[U8], info: List[U8], length: I64) -> 
 		return .Ok(okm)
 	}
 	let n = (length + hashLen - 1) / hashLen
-	let base = HmacHasher.New(alg, prk)
+	var base = HmacHasher.New(alg, prk)
 	var prev: List[U8] = []
 	var counter: I64 = 1
 	for counter <= n {
@@ -448,6 +529,8 @@ fun HkdfExpandCore(alg: HmacAlg, prk: List[U8], info: List[U8], length: I64) -> 
 		let cb: List[U8] = [counter as U8]
 		h.Update(cb)
 		let mac = h.Finalize()
+		h.Zeroize()
+		crypto.Zeroize(prev.AsSlice())
 		prev = mac
 		for b in prev {
 			if okm.Len() < length {
@@ -456,5 +539,7 @@ fun HkdfExpandCore(alg: HmacAlg, prk: List[U8], info: List[U8], length: I64) -> 
 		}
 		counter += 1
 	}
+	crypto.Zeroize(prev.AsSlice())
+	base.Zeroize()
 	.Ok(okm)
 }

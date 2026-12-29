@@ -51,11 +51,11 @@ fun TestFips180Sha224AndHmacSha224Vectors(t: ^testing.Test) {
 	t.Equal(Sha224Hex(StringToBytes("abc")), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7")
 	t.Equal(
 		Sha224Hex(StringToBytes("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
-		"75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525"
+		"75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525",
 	)
 	t.Equal(
 		Sha224Hex(StringToBytes("abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu")),
-		"c97ca9a559850ce97a04a96def6d99a9e0e0e2ab14e6b8df265fc0b3"
+		"c97ca9a559850ce97a04a96def6d99a9e0e0e2ab14e6b8df265fc0b3",
 	)
 
 	// Streaming SHA-224: 1,000,000 'a' bytes, non-destructive Finalize, Reset
@@ -72,7 +72,7 @@ fun TestFips180Sha224AndHmacSha224Vectors(t: ^testing.Test) {
 	h.UpdateString("abc")
 	t.Equal(h.FinalizeHex(), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7")
 
-	// RFC 4231 HMAC-SHA224 Test Cases 1, 2, 6
+	// RFC 4231 HMAC-SHA224 Test Cases 1..7 (complete RFC table)
 	let k1 = ExtraRepeatByte(0x0b as U8, 20)
 	let d1 = StringToBytes("Hi There")
 	t.Equal(BytesToHex(HmacSha224Bytes(k1, d1)), "896fb1128abbdf196832107cd49df33f47b4b1169912ba4f53684b22")
@@ -82,9 +82,24 @@ fun TestFips180Sha224AndHmacSha224Vectors(t: ^testing.Test) {
 	let d2 = StringToBytes("what do ya want for nothing?")
 	t.Equal(HmacSha224Hex(k2, d2), "a30e01098bc6dbbf45690f3a7e9e6d0f8bbea2a39e6148008fd05e44")
 
+	let k3 = ExtraRepeatByte(0xaa as U8, 20)
+	let d3 = ExtraRepeatByte(0xdd as U8, 50)
+	t.Equal(HmacSha224Hex(k3, d3), "7fb3cb3588c6c1f6ffa9694d7d6ad2649365b0c1f65d69d1ec8333ea")
+
+	let k4 = ExtraRangeBytes(1, 26)
+	let d4 = ExtraRepeatByte(0xcd as U8, 50)
+	t.Equal(HmacSha224Hex(k4, d4), "6c11506874013cac6a2abc1bb382627cec6a90d86efc012de7afec5a")
+
+	let k5 = ExtraRepeatByte(0x0c as U8, 20)
+	let d5 = StringToBytes("Test With Truncation")
+	t.Equal(HmacSha224Hex(k5, d5), "0e2aea68a90c8d37c988bcdb9fca6fa8099cd857c7ec4a1815cac54c")
+
 	let k6 = ExtraRepeatByte(0xaa as U8, 131)
 	let d6 = StringToBytes("Test Using Larger Than Block-Size Key - Hash Key First")
 	t.Equal(HmacSha224Hex(k6, d6), "95e9a0db962095adaebe9b2d6f0dbce2d499f112f2d2b7273fa6870e")
+
+	let d7 = StringToBytes("This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm.")
+	t.Equal(HmacSha224Hex(k6, d7), "3a854166ac5d9f023f54d517d0b39dbd946770db9c2b95c9f6f565d1")
 
 	// Unified HmacAlg.Sha224 and streaming HmacHasher
 	let alg = HmacAlg.Sha224
@@ -110,11 +125,11 @@ fun TestRfc1321Md5AndRfc2202HmacMd5Vectors(t: ^testing.Test) {
 	t.Equal(Md5Hex(StringToBytes("abcdefghijklmnopqrstuvwxyz")), "c3fcd3d76192e4007dfb496cca67e13b")
 	t.Equal(
 		Md5Hex(StringToBytes("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")),
-		"d174ab98d277d9f5a5611c2c9f419d9f"
+		"d174ab98d277d9f5a5611c2c9f419d9f",
 	)
 	t.Equal(
 		Md5Hex(StringToBytes("12345678901234567890123456789012345678901234567890123456789012345678901234567890")),
-		"57edf4a22be3c955ac49da2e2107b67a"
+		"57edf4a22be3c955ac49da2e2107b67a",
 	)
 
 	// Streaming MD5 with 7-byte chunks, non-destructive Finalize, Reset
@@ -139,33 +154,33 @@ fun TestRfc1321Md5AndRfc2202HmacMd5Vectors(t: ^testing.Test) {
 	// RFC 2202 Section 2 HMAC-MD5 Test Cases 1, 2, 3, 4, 6, 7
 	t.Equal(
 		BytesToHex(HmacMd5Bytes(ExtraRepeatByte(0x0b as U8, 16), StringToBytes("Hi There"))),
-		"9294727a3638bb1c13f48ef8158bfc9d"
+		"9294727a3638bb1c13f48ef8158bfc9d",
 	)
 	t.Equal(
 		BytesToHex(HmacMd5Bytes(StringToBytes("Jefe"), StringToBytes("what do ya want for nothing?"))),
-		"750c783e6ab0b503eaa86e310a5db738"
+		"750c783e6ab0b503eaa86e310a5db738",
 	)
 	t.Equal(
 		BytesToHex(HmacMd5Bytes(ExtraRepeatByte(0xaa as U8, 16), ExtraRepeatByte(0xdd as U8, 50))),
-		"56be34521d144c88dbb8c733f0e8b3f6"
+		"56be34521d144c88dbb8c733f0e8b3f6",
 	)
 	t.Equal(
 		BytesToHex(HmacMd5Bytes(ExtraRangeBytes(1, 26), ExtraRepeatByte(0xcd as U8, 50))),
-		"697eaf0aca3a3aea3a75164746ffaa79"
+		"697eaf0aca3a3aea3a75164746ffaa79",
 	)
 	t.Equal(
 		BytesToHex(HmacMd5Bytes(
 			ExtraRepeatByte(0xaa as U8, 80),
-			StringToBytes("Test Using Larger Than Block-Size Key - Hash Key First")
+			StringToBytes("Test Using Larger Than Block-Size Key - Hash Key First"),
 		)),
-		"6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd"
+		"6b1ab7fe4bd7bf8f0b62e6ce61b9d0cd",
 	)
 	t.Equal(
 		BytesToHex(HmacMd5Bytes(
 			ExtraRepeatByte(0xaa as U8, 80),
-			StringToBytes("Test Using Larger Than Block-Size Key and Larger Than One Block-Size Data")
+			StringToBytes("Test Using Larger Than Block-Size Key and Larger Than One Block-Size Data"),
 		)),
-		"6f630fad67cda0ee1fb1f562db3aa53e"
+		"6f630fad67cda0ee1fb1f562db3aa53e",
 	)
 }
 
@@ -188,22 +203,22 @@ fun TestRfc7693Blake2sVectors(t: ^testing.Test) {
 	// Keyed BLAKE2s-256
 	t.Equal(
 		BytesToHex(Blake2s256Keyed(key32, empty)),
-		"48a8997da407876b3d79c0d92325ad3b89cbb754d86ab71aee047ad345fd2c49"
+		"48a8997da407876b3d79c0d92325ad3b89cbb754d86ab71aee047ad345fd2c49",
 	)
 	t.Equal(BytesToHex(Blake2s256Keyed(key32, abc)), "a281f725754969a702f6fe36fc591b7def866e4b70173ece402fc01c064d6b65")
 	t.Equal(
 		BytesToHex(Blake2s256Keyed(key32, ExtraRangeBytes(0, 3))),
-		"1d220dbe2ee134661fdf6d9e74b41704710556f2f6e5a091b227697445dbea6b"
+		"1d220dbe2ee134661fdf6d9e74b41704710556f2f6e5a091b227697445dbea6b",
 	)
 
 	// Block boundaries: 64 B, 65 B, 200 B
 	t.Equal(
 		BytesToHex(Blake2s256(ExtraRangeBytes(0, 64))),
-		"56f34e8b96557e90c1f24b52d0c89d51086acf1b00f634cf1dde9233b8eaaa3e"
+		"56f34e8b96557e90c1f24b52d0c89d51086acf1b00f634cf1dde9233b8eaaa3e",
 	)
 	t.Equal(
 		BytesToHex(Blake2s256(ExtraRangeBytes(0, 65))),
-		"1b53ee94aaf34e4b159d48de352c7f0661d0a40edff95a0b1639b4090e974472"
+		"1b53ee94aaf34e4b159d48de352c7f0661d0a40edff95a0b1639b4090e974472",
 	)
 	let pat200 = ExtraPatternBytes(200)
 	t.Equal(BytesToHex(Blake2s256(pat200)), "75205abd1696e50e547d6324aae9b1823a8d1e779b6a4b34b6cb2db596bdda9a")

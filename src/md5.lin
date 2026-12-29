@@ -1,5 +1,8 @@
 //! Pure-Lin MD5 (RFC 1321) and HMAC-MD5 (RFC 2104 / RFC 2202).
 
+import core.mem
+import std.crypto
+
 // RFC 1321 §3.4 round constants: floor(2^32 * abs(sin(i + 1))).
 const MD5_K: Slice[U32] = [
 	0xd76aa478 as U32, 0xe8c7b756 as U32, 0x242070db as U32, 0xc1bdceee as U32, 0xf57c0faf as U32,
@@ -14,7 +17,7 @@ const MD5_K: Slice[U32] = [
 	0xe6db99e5 as U32, 0x1fa27cf8 as U32, 0xc4ac5665 as U32, 0xf4292244 as U32, 0x432aff97 as U32,
 	0xab9423a7 as U32, 0xfc93a039 as U32, 0x655b59c3 as U32, 0x8f0ccc92 as U32, 0xffeff47d as U32,
 	0x85845dd1 as U32, 0x6fa87e4f as U32, 0xfe2ce6e0 as U32, 0xa3014314 as U32, 0x4e0811a1 as U32,
-	0xf7537e82 as U32, 0xbd3af235 as U32, 0x2ad7d2bb as U32, 0xeb86d391 as U32
+	0xf7537e82 as U32, 0xbd3af235 as U32, 0x2ad7d2bb as U32, 0xeb86d391 as U32,
 ]
 
 // RFC 1321 §3.4 per-round left rotation amounts.
@@ -26,7 +29,7 @@ const MD5_S: Slice[U32] = [
 	4 as U32, 11 as U32, 16 as U32, 23 as U32, 4 as U32, 11 as U32, 16 as U32, 23 as U32, 4 as U32,
 	11 as U32, 16 as U32, 23 as U32, 6 as U32, 10 as U32, 15 as U32, 21 as U32, 6 as U32, 10 as U32,
 	15 as U32, 21 as U32, 6 as U32, 10 as U32, 15 as U32, 21 as U32, 6 as U32, 10 as U32, 15 as U32,
-	21 as U32
+	21 as U32,
 ]
 
 fun Md5Rotl32(x: U32, n: U32) -> U32 {
@@ -110,7 +113,7 @@ fun Md5CompressList(var st: Md5State, data: List[U8], off: I64) {
 		let o = off + i * 4
 		m.Set(
 			i,
-			(data[o] as U32) | ((data[o + 1] as U32) << 8) | ((data[o + 2] as U32) << 16) | ((data[o + 3] as U32) << 24)
+			(data[o] as U32) | ((data[o + 1] as U32) << 8) | ((data[o + 2] as U32) << 16) | ((data[o + 3] as U32) << 24),
 		)
 		i += 1
 	}
@@ -267,6 +270,19 @@ pub fun Md5Hex(data: List[U8]) -> String {
 	BytesToHex(Md5Bytes(data))
 }
 
+fun Md5StateZeroize(var st: Md5State) {
+	crypto.Zeroize(st.buf.AsSlice())
+	// SAFETY: `st` is a mutable value struct; volatile-zeroing clears intermediate HMAC-MD5 state.
+	unsafe {
+		mem.VolatileWrite[U32](&st.a, 0u32)
+		mem.VolatileWrite[U32](&st.b, 0u32)
+		mem.VolatileWrite[U32](&st.c, 0u32)
+		mem.VolatileWrite[U32](&st.d, 0u32)
+	}
+	st.bufLen = 0
+	st.totalBytes = 0 as U64
+}
+
 /// Computes the RFC 2104 / RFC 2202 HMAC-MD5 tag of `msg` under `key` (16 bytes).
 pub fun HmacMd5Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
 	var kPrime: Array[U8, 64] = Array.Zero()
@@ -277,6 +293,7 @@ pub fun HmacMd5Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
 			kPrime.Set(i, hashed[i])
 			i += 1
 		}
+		crypto.Zeroize(hashed.AsSlice())
 	} else {
 		var i: I64 = 0
 		for i < key.Len() {
@@ -300,12 +317,11 @@ pub fun HmacMd5Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
 	Md5Update(var outer, opad)
 	Md5Update(var outer, innerHash)
 	let tag = Md5Finalize(outer)
-	var zi: I64 = 0
-	for zi < 64 {
-		kPrime.Set(zi, 0 as U8)
-		ipad.Set(zi, 0 as U8)
-		opad.Set(zi, 0 as U8)
-		zi += 1
-	}
+	crypto.Zeroize(kPrime.AsSlice())
+	crypto.Zeroize(ipad.AsSlice())
+	crypto.Zeroize(opad.AsSlice())
+	crypto.Zeroize(innerHash.AsSlice())
+	Md5StateZeroize(var inner)
+	Md5StateZeroize(var outer)
 	tag
 }

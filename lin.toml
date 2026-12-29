@@ -1,7 +1,7 @@
 [package]
 name = "hmac"
-version = "0.2.1"
-lin = ">=0.21.3"
+version = "0.2.2"
+lin = ">=0.22.0-rc.1"
 entry = "src"
 description = "Pure-Lin SHA-224/256/384/512, MD5, BLAKE2s, HMAC (RFC 2104/2202/4231), constant-time verification, and HKDF."
 description_zh = "纯 Lin 实现的 SHA-224/256/384/512、MD5、BLAKE2s、HMAC 消息认证码与 HKDF 密钥派生库。"

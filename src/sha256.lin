@@ -12,6 +12,15 @@ fun Sha256StateNew() -> Sha256State {
 	Sha256State{ inner: hash.Sha256Hasher.New() }
 }
 
+fun Sha256StateZeroize(var st: Sha256State) {
+	// SAFETY: `st` is a mutable plain value struct (no GC pointers); volatile-zeroing its bytes
+	// prevents DCE of key-derived HMAC state before reinitializing clean defaults.
+	unsafe {
+		VolatileZeroBytes(&st as *U8, SizeOf[Sha256State]())
+	}
+	st = Sha256StateNew()
+}
+
 fun Sha256Update(var st: Sha256State, data: List[U8]) {
 	st.inner.Update(data.AsSlice())
 }

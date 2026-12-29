@@ -17,6 +17,15 @@ fun Sha512StateNew(is384: Bool) -> Sha512State {
 	}
 }
 
+fun Sha512StateZeroize(var st: Sha512State, is384: Bool) {
+	// SAFETY: `st` is a mutable plain value struct (no GC pointers); volatile-zeroing its bytes
+	// prevents DCE of key-derived HMAC state before reinitializing clean defaults.
+	unsafe {
+		VolatileZeroBytes(&st as *U8, SizeOf[Sha512State]())
+	}
+	st = Sha512StateNew(is384)
+}
+
 fun Sha512Update(var st: Sha512State, data: List[U8]) {
 	if st.is384 {
 		st.h384.Update(data.AsSlice())

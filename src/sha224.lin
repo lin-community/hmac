@@ -1,5 +1,8 @@
 //! Pure-Lin SHA-224 (FIPS 180-4) and HMAC-SHA224 (RFC 2104 / RFC 4231).
 
+import core.mem
+import std.crypto
+
 // FIPS 180-4 §4.2.2 round constants (shared with SHA-256).
 const K224: Slice[U32] = [
 	0x428a2f98 as U32, 0x71374491 as U32, 0xb5c0fbcf as U32, 0xe9b5dba5 as U32, 0x3956c25b as U32,
@@ -14,7 +17,7 @@ const K224: Slice[U32] = [
 	0xd6990624 as U32, 0xf40e3585 as U32, 0x106aa070 as U32, 0x19a4c116 as U32, 0x1e376c08 as U32,
 	0x2748774c as U32, 0x34b0bcb5 as U32, 0x391c0cb3 as U32, 0x4ed8aa4a as U32, 0x5b9cca4f as U32,
 	0x682e6ff3 as U32, 0x748f82ee as U32, 0x78a5636f as U32, 0x84c87814 as U32, 0x8cc70208 as U32,
-	0x90befffa as U32, 0xa4506ceb as U32, 0xbef9a3f7 as U32, 0xc67178f2 as U32
+	0x90befffa as U32, 0xa4506ceb as U32, 0xbef9a3f7 as U32, 0xc67178f2 as U32,
 ]
 
 struct Sha224State {
@@ -46,6 +49,23 @@ fun Sha224StateNew() -> Sha224State {
 		bufLen: 0
 		totalBytes: 0 as U64
 	}
+}
+
+fun Sha224StateZeroize(var st: Sha224State) {
+	crypto.Zeroize(st.buf.AsSlice())
+	// SAFETY: `st` is a mutable value struct; volatile-zeroing its scalar state prevents DCE of secret HMAC state.
+	unsafe {
+		mem.VolatileWrite[U32](&st.h0, 0u32)
+		mem.VolatileWrite[U32](&st.h1, 0u32)
+		mem.VolatileWrite[U32](&st.h2, 0u32)
+		mem.VolatileWrite[U32](&st.h3, 0u32)
+		mem.VolatileWrite[U32](&st.h4, 0u32)
+		mem.VolatileWrite[U32](&st.h5, 0u32)
+		mem.VolatileWrite[U32](&st.h6, 0u32)
+		mem.VolatileWrite[U32](&st.h7, 0u32)
+	}
+	st.bufLen = 0
+	st.totalBytes = 0 as U64
 }
 
 fun Sha224CompressWords(var st: Sha224State, var w: Array[U32, 64]) {
@@ -114,7 +134,7 @@ fun Sha224CompressList(var st: Sha224State, data: List[U8], off: I64) {
 		let o = off + i * 4
 		w.Set(
 			i,
-			((data[o] as U32) << 24) | ((data[o + 1] as U32) << 16) | ((data[o + 2] as U32) << 8) | (data[o + 3] as U32)
+			((data[o] as U32) << 24) | ((data[o + 1] as U32) << 16) | ((data[o + 2] as U32) << 8) | (data[o + 3] as U32),
 		)
 		i += 1
 	}
@@ -280,6 +300,7 @@ pub fun HmacSha224Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
 			kPrime.Set(i, hashed[i])
 			i += 1
 		}
+		crypto.Zeroize(hashed.AsSlice())
 	} else {
 		var i: I64 = 0
 		for i < key.Len() {
@@ -303,13 +324,12 @@ pub fun HmacSha224Bytes(key: List[U8], msg: List[U8]) -> List[U8] {
 	Sha224Update(var outer, opad)
 	Sha224Update(var outer, innerHash)
 	let tag = Sha224Finalize(outer)
-	var zi: I64 = 0
-	for zi < 64 {
-		kPrime.Set(zi, 0 as U8)
-		ipad.Set(zi, 0 as U8)
-		opad.Set(zi, 0 as U8)
-		zi += 1
-	}
+	crypto.Zeroize(kPrime.AsSlice())
+	crypto.Zeroize(ipad.AsSlice())
+	crypto.Zeroize(opad.AsSlice())
+	crypto.Zeroize(innerHash.AsSlice())
+	Sha224StateZeroize(var inner)
+	Sha224StateZeroize(var outer)
 	tag
 }
 

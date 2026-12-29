@@ -67,11 +67,11 @@ fun TestByteAndHexUtilities(t: ^testing.Test) {
 	t.Equal(BytesToHex(Sha256Bytes(raw)), "0bd81d1c06841cd451782391ffb59272b5a52abcfb6aa6d42d16896959484c8e")
 	t.Equal(
 		BytesToHex(Sha384Bytes(raw)),
-		"4b309c275a5057fa0bb32ac4e1a199bc264856c8f108ee80552fc9289581a3323ee9481c67eb230bf04a8ff671d05520"
+		"4b309c275a5057fa0bb32ac4e1a199bc264856c8f108ee80552fc9289581a3323ee9481c67eb230bf04a8ff671d05520",
 	)
 	t.Equal(
 		BytesToHex(Sha512Bytes(raw)),
-		"42e63c02ab48449b7b883ac7dd7008cab5f5fded4a878ff5531282dd337e0b64a962a0b0e89619fe2a6cf33506929e7cc1b67b990c163274e66256da66ea4c5c"
+		"42e63c02ab48449b7b883ac7dd7008cab5f5fded4a878ff5531282dd337e0b64a962a0b0e89619fe2a6cf33506929e7cc1b67b990c163274e66256da66ea4c5c",
 	)
 }
 
@@ -84,22 +84,22 @@ fun TestFips180Sha256Sha384Sha512Vectors(t: ^testing.Test) {
 	t.Equal(Sha256Hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
 	t.Equal(
 		Sha384Hex(""),
-		"38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
+		"38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
 	)
 	t.Equal(
 		Sha512Hex(""),
-		"cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"
+		"cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
 	)
 
 	// "abc" (1-block)
 	t.Equal(Sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 	t.Equal(
 		Sha384Hex("abc"),
-		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
+		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
 	)
 	t.Equal(
 		Sha512Hex("abc"),
-		"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
+		"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
 	)
 
 	// 56-byte message (2-block boundary for SHA-256)
@@ -107,11 +107,11 @@ fun TestFips180Sha256Sha384Sha512Vectors(t: ^testing.Test) {
 	t.Equal(Sha256Hex(m56), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
 	t.Equal(
 		Sha384Hex(m56),
-		"3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b"
+		"3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b",
 	)
 	t.Equal(
 		Sha512Hex(m56),
-		"204a8fc6dda82f0a0ced7beb8e08a41657c16ef468b228a8279be331a703c33596fd15c13b1b07f9aa1d3bea57789ca031ad85c7a71dd70354ec631238ca3445"
+		"204a8fc6dda82f0a0ced7beb8e08a41657c16ef468b228a8279be331a703c33596fd15c13b1b07f9aa1d3bea57789ca031ad85c7a71dd70354ec631238ca3445",
 	)
 
 	// 112-byte message (critical 2-block boundary for SHA-384 & SHA-512)
@@ -120,11 +120,11 @@ fun TestFips180Sha256Sha384Sha512Vectors(t: ^testing.Test) {
 	t.Equal(Sha256Hex(m112), "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1")
 	t.Equal(
 		Sha384Hex(m112),
-		"09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039"
+		"09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039",
 	)
 	t.Equal(
 		Sha512Hex(m112),
-		"8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909"
+		"8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909",
 	)
 }
 
@@ -136,25 +136,25 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k1, d1)), "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k1, d1)),
-		"afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6"
+		"afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k1, d1)),
-		"87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854"
+		"87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854",
 	)
 
 	// RFC 4231 Test Case 2: "Jefe", "what do ya want for nothing?"
 	t.Equal(
 		HmacSha256Hex("Jefe", "what do ya want for nothing?"),
-		"5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+		"5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
 	)
 	t.Equal(
 		HmacSha384Hex("Jefe", "what do ya want for nothing?"),
-		"af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649"
+		"af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649",
 	)
 	t.Equal(
 		HmacSha512Hex("Jefe", "what do ya want for nothing?"),
-		"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"
+		"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737",
 	)
 
 	// RFC 4231 Test Case 3: 20-byte 0xaa key, 50-byte 0xdd data (non-UTF8 binary)
@@ -163,11 +163,11 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k3, d3)), "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k3, d3)),
-		"88062608d3e6ad8a0aa2ace014c8a86f0aa635d947ac9febe83ef4e55966144b2a5ab39dc13814b94e3ab6e101a34f27"
+		"88062608d3e6ad8a0aa2ace014c8a86f0aa635d947ac9febe83ef4e55966144b2a5ab39dc13814b94e3ab6e101a34f27",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k3, d3)),
-		"fa73b0089d56a284efb0f0756c890be9b1b5dbdd8ee81a3655f83e33b2279d39bf3e848279a722c806b485a47e67c807b946a337bee8942674278859e13292fb"
+		"fa73b0089d56a284efb0f0756c890be9b1b5dbdd8ee81a3655f83e33b2279d39bf3e848279a722c806b485a47e67c807b946a337bee8942674278859e13292fb",
 	)
 
 	// RFC 4231 Test Case 4: 25-byte 0102..19 key, 50-byte 0xcd data
@@ -176,11 +176,11 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k4, d4)), "82558a389a443c0ea4cc819899f2083a85f0faa3e578f8077a2e3ff46729665b")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k4, d4)),
-		"3e8a69b7783c25851933ab6290af6ca77a9981480850009cc5577c6e1f573b4e6801dd23c4a7d679ccf8a386c674cffb"
+		"3e8a69b7783c25851933ab6290af6ca77a9981480850009cc5577c6e1f573b4e6801dd23c4a7d679ccf8a386c674cffb",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k4, d4)),
-		"b0ba465637458c6990e5a8c5f61d4af7e576d97ff94b872de76f8050361ee3dba91ca5c11aa25eb4d679275cc5788063a5f19741120c4f2de2adebeb10a298dd"
+		"b0ba465637458c6990e5a8c5f61d4af7e576d97ff94b872de76f8050361ee3dba91ca5c11aa25eb4d679275cc5788063a5f19741120c4f2de2adebeb10a298dd",
 	)
 
 	// RFC 4231 Test Case 5: 20-byte 0x0c key, "Test With Truncation"
@@ -189,11 +189,11 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k5, d5)), "a3b6167473100ee06e0c796c2955552bfa6f7c0a6a8aef8b93f860aab0cd20c5")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k5, d5)),
-		"3abf34c3503b2a23a46efc619baef897f4c8e42c934ce55ccbae9740fcbc1af4ca62269e2a37cd88ba926341efe4aeea"
+		"3abf34c3503b2a23a46efc619baef897f4c8e42c934ce55ccbae9740fcbc1af4ca62269e2a37cd88ba926341efe4aeea",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k5, d5)),
-		"415fad6271580a531d4179bc891d87a650188707922a4fbb36663a1eb16da008711c5b50ddd0fc235084eb9d3364a1454fb2ef67cd1d29fe6773068ea266e96b"
+		"415fad6271580a531d4179bc891d87a650188707922a4fbb36663a1eb16da008711c5b50ddd0fc235084eb9d3364a1454fb2ef67cd1d29fe6773068ea266e96b",
 	)
 
 	// RFC 4231 Test Case 6: 131-byte 0xaa key (> 128-byte SHA-512 block size!)
@@ -202,11 +202,11 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k6, d6)), "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k6, d6)),
-		"4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c60c2ef6ab4030fe8296248df163f44952"
+		"4ece084485813e9088d2c63a041bc5b44f9ef1012a2b588f3cd11f05033ac4c60c2ef6ab4030fe8296248df163f44952",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k6, d6)),
-		"80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598"
+		"80b24263c7c1a3ebb71493c1dd7be8b49b46d1f41b4aeec1121b013783f8f3526b56d037e05f2598bd0fd2215d6a1e5295e64f73f63f0aec8b915a985d786598",
 	)
 
 	// RFC 4231 Test Case 7: 131-byte 0xaa key + 152-byte data (> block size for both key & data)
@@ -215,11 +215,11 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k7, d7)), "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k7, d7)),
-		"6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e"
+		"6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k7, d7)),
-		"e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58"
+		"e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58",
 	)
 
 	// 80-byte key boundary (64 < 80 <= 128: hashed for SHA-256, zero-padded without hashing for SHA-384/512)
@@ -228,11 +228,11 @@ fun TestRfc4231HmacVectors(t: ^testing.Test) {
 	t.Equal(BytesToHex(HmacSha256Bytes(k80, d80)), "0b373f65311d03ac1c016e6ab3416e6ca9139aae212a5c1425cc414148fa4e4a")
 	t.Equal(
 		BytesToHex(HmacSha384Bytes(k80, d80)),
-		"ad4f4dab3473e8a120bd43dbe2d7e975b5293ca2803aa9582be547b499869665b2e31375b7c29cf75f7a581b16e3fea9"
+		"ad4f4dab3473e8a120bd43dbe2d7e975b5293ca2803aa9582be547b499869665b2e31375b7c29cf75f7a581b16e3fea9",
 	)
 	t.Equal(
 		BytesToHex(HmacSha512Bytes(k80, d80)),
-		"12c1c1045af004e4b79682b0076716e64eb6ea368fb2e0cad07ac3b2013cee7e446947329fa3dc87dd69b622f70dfd1a888fc38966c6519a954eb55ef8bb53dc"
+		"12c1c1045af004e4b79682b0076716e64eb6ea368fb2e0cad07ac3b2013cee7e446947329fa3dc87dd69b622f70dfd1a888fc38966c6519a954eb55ef8bb53dc",
 	)
 }
 
@@ -296,13 +296,13 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm1_256),
-		"3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+		"3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
 	)
 
 	let prk1_384 = HkdfExtractSha384(salt1, ikm1)
 	t.Equal(
 		BytesToHex(prk1_384),
-		"704b39990779ce1dc548052c7dc39f303570dd13fb39f7acc564680bef80e8dec70ee9a7e1f3e293ef68eceb072a5ade"
+		"704b39990779ce1dc548052c7dc39f303570dd13fb39f7acc564680bef80e8dec70ee9a7e1f3e293ef68eceb072a5ade",
 	)
 	let okm1_384 = match HkdfSha384(ikm1, salt1, info1, 42) {
 		.Ok(v) => v
@@ -314,13 +314,13 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm1_384),
-		"9b5097a86038b805309076a44b3a9f38063e25b516dcbf369f394cfab43685f748b6457763e4f0204fc5"
+		"9b5097a86038b805309076a44b3a9f38063e25b516dcbf369f394cfab43685f748b6457763e4f0204fc5",
 	)
 
 	let prk1_512 = HkdfExtractSha512(salt1, ikm1)
 	t.Equal(
 		BytesToHex(prk1_512),
-		"665799823737ded04a88e47e54a5890bb2c3d247c7a4254a8e61350723590a26c36238127d8661b88cf80ef802d57e2f7cebcf1e00e083848be19929c61b4237"
+		"665799823737ded04a88e47e54a5890bb2c3d247c7a4254a8e61350723590a26c36238127d8661b88cf80ef802d57e2f7cebcf1e00e083848be19929c61b4237",
 	)
 	let okm1_512 = match HkdfSha512(ikm1, salt1, info1, 42) {
 		.Ok(v) => v
@@ -332,7 +332,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm1_512),
-		"832390086cda71fb47625bb5ceb168e4c8e26a1a16ed34d9fc7fe92c1481579338da362cb8d9f925d7cb"
+		"832390086cda71fb47625bb5ceb168e4c8e26a1a16ed34d9fc7fe92c1481579338da362cb8d9f925d7cb",
 	)
 
 	// RFC 5869 Appendix A.2 Test Case 2 (Longer 80-byte inputs and 82-byte output)
@@ -351,13 +351,13 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm2_256),
-		"b11e398dc80327a1c8e7f78c596a49344f012eda2d4efad8a050cc4c19afa97c59045a99cac7827271cb41c65e590e09da3275600c2f09b8367793a9aca3db71cc30c58179ec3e87c14c01d5c1f3434f1d87"
+		"b11e398dc80327a1c8e7f78c596a49344f012eda2d4efad8a050cc4c19afa97c59045a99cac7827271cb41c65e590e09da3275600c2f09b8367793a9aca3db71cc30c58179ec3e87c14c01d5c1f3434f1d87",
 	)
 
 	let prk2_512 = HkdfExtractSha512(salt2, ikm2)
 	t.Equal(
 		BytesToHex(prk2_512),
-		"35672542907d4e142c00e84499e74e1de08be86535f924e022804ad775dde27ec86cd1e5b7d178c74489bdbeb30712beb82d4f97416c5a94ea81ebdf3e629e4a"
+		"35672542907d4e142c00e84499e74e1de08be86535f924e022804ad775dde27ec86cd1e5b7d178c74489bdbeb30712beb82d4f97416c5a94ea81ebdf3e629e4a",
 	)
 	let okm2_512 = match HkdfExpandSha512(prk2_512, info2, 82) {
 		.Ok(v) => v
@@ -369,7 +369,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm2_512),
-		"ce6c97192805b346e6161e821ed165673b84f400a2b514b2fe23d84cd189ddf1b695b48cbd1c8388441137b3ce28f16aa64ba33ba466b24df6cfcb021ecff235f6a2056ce3af1de44d572097a8505d9e7a93"
+		"ce6c97192805b346e6161e821ed165673b84f400a2b514b2fe23d84cd189ddf1b695b48cbd1c8388441137b3ce28f16aa64ba33ba466b24df6cfcb021ecff235f6a2056ce3af1de44d572097a8505d9e7a93",
 	)
 
 	// RFC 5869 Appendix A.3 Test Case 3 (Zero-length salt and zero-length info)
@@ -386,13 +386,13 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm3_256),
-		"8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8"
+		"8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8",
 	)
 
 	let prk3_512 = HkdfExtractSha512(empty, ikm1)
 	t.Equal(
 		BytesToHex(prk3_512),
-		"fd200c4987ac491313bd4a2a13287121247239e11c9ef82802044b66ef357e5b194498d0682611382348572a7b1611de54764094286320578a863f36562b0df6"
+		"fd200c4987ac491313bd4a2a13287121247239e11c9ef82802044b66ef357e5b194498d0682611382348572a7b1611de54764094286320578a863f36562b0df6",
 	)
 	let okm3_512 = match HkdfSha512(ikm1, empty, empty, 42) {
 		.Ok(v) => v
@@ -404,7 +404,7 @@ fun TestRfc5869HkdfVectorsAndBoundaries(t: ^testing.Test) {
 	}
 	t.Equal(
 		BytesToHex(okm3_512),
-		"f5fa02b18298a72a8c23898a8703472c6eb179dc204c03425c970e3b164bf90fff22d04836d0e2343bac"
+		"f5fa02b18298a72a8c23898a8703472c6eb179dc204c03425c970e3b164bf90fff22d04836d0e2343bac",
 	)
 
 	// Boundary checks: length == 0, length == 255 * HashLen, and error conditions
@@ -485,7 +485,7 @@ fun TestGenericHmacAndStreamingHasher(t: ^testing.Test) {
 	let expected: List[String] = [
 		"5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
 		"af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649",
-		"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"
+		"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737",
 	]
 	var ai: I64 = 0
 	for ai < 3 {
@@ -576,7 +576,7 @@ fun TestHashPaddingBoundaries(t: ^testing.Test) {
 		"de87a637b8ab2f08031246ec0d0a7b45dc3efef30e55629b20a251b29b70110f",
 		"5a878aab98a988c5479b48c00d8e2bef988c946dc648583ffe7ac598d76bacd5",
 		"a1253e220a0a60177ba22d6f1ae079f6b8f0b8fa598b0adc1390b0d7c81756fa",
-		"a15c31ac66d64c42626322653083309abb46d605813c04494a1835c6d9170c76"
+		"a15c31ac66d64c42626322653083309abb46d605813c04494a1835c6d9170c76",
 	]
 	let exp384: List[String] = [
 		"38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
@@ -588,7 +588,7 @@ fun TestHashPaddingBoundaries(t: ^testing.Test) {
 		"085e59bd5bb01a3c4c096ab57a87109ce1a357162236b15773862f70be4ab863a5c6dd70907aacc5c340d7f8608a72d7",
 		"a2c9bbf7536e70abacb7cc2a3029057d5cee8b1927934aa738605617e674e874495ddb9f08bf01ecf7b8a977412f5ac9",
 		"328d8c04d21981ee7fa570fd7c13a5d23eb8f71640c30a6baa50dbf79b5bf3139ec127bece3c8b680f04c21ccc6a293d",
-		"3688f5f353e7ec8db57b8440adfee4d1264eeff44358352bfea4f4e3aac9c284474ddfd9d62dae11d15c4f989cbff872"
+		"3688f5f353e7ec8db57b8440adfee4d1264eeff44358352bfea4f4e3aac9c284474ddfd9d62dae11d15c4f989cbff872",
 	]
 	let exp512: List[String] = [
 		"cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
@@ -600,7 +600,7 @@ fun TestHashPaddingBoundaries(t: ^testing.Test) {
 		"ab96b474771218e6795fc011d3e2b80b9cf1a31bd267a9c8373e1cd92a9a314d32df0cc0c891871dcced9eaec7ba90e3571948a129d5fc96aba225b8f15daea4",
 		"4d5618155f746968d0485e9b9093977b17e0e81520b1a9cfb2539fe22e2fd76b49508302e8ab9083b29261562556ddc8017a5c89ce53d02fa13eb95bded120d7",
 		"129437ffcead15e9c0cfddfc2fed5d5d16069deaff871c17239ee321da9e7d000ae1b94411c306bacda4dfa618108ef3494db2eed6068f14556a27dbcb547c4a",
-		"c39b6adc272336d4f76d051ff89597c58530dfc1b004bb185009332fd3ce78e5c02043e0606fbaac9d87bdb7c813aaba4d0fae99d1a8f5b77326f31ed50cdd49"
+		"c39b6adc272336d4f76d051ff89597c58530dfc1b004bb185009332fd3ce78e5c02043e0606fbaac9d87bdb7c813aaba4d0fae99d1a8f5b77326f31ed50cdd49",
 	]
 	var si: I64 = 0
 	for si < sizes.Len() {
@@ -628,25 +628,25 @@ fun TestStreamingSha2NistVectors(t: ^testing.Test) {
 		"",
 		"abc",
 		"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
-		"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+		"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
 	]
 	let exp256: List[String] = [
 		"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 		"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
 		"248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
-		"cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"
+		"cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
 	]
 	let exp384: List[String] = [
 		"38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
 		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
 		"3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b",
-		"09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039"
+		"09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039",
 	]
 	let exp512: List[String] = [
 		"cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
 		"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
 		"204a8fc6dda82f0a0ced7beb8e08a41657c16ef468b228a8279be331a703c33596fd15c13b1b07f9aa1d3bea57789ca031ad85c7a71dd70354ec631238ca3445",
-		"8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909"
+		"8e959b75dae313da8cf4f72814fc143f8f7779c6eb9f7fa17299aeadb6889018501d289e4900f7e4331b99dec4b5433ac7d329eeb6dd26545e96e55b874be909",
 	]
 
 	var mi: I64 = 0
@@ -706,11 +706,11 @@ fun TestStreamingSha2NistVectors(t: ^testing.Test) {
 	t.Equal(l256.FinalizeHex(), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0")
 	t.Equal(
 		l384.FinalizeHex(),
-		"9d0e1809716474cb086e834e310a4a1ced149e9c00f248527972cec5704c2a5b07b8b3dc38ecc4ebae97ddd87f3d8985"
+		"9d0e1809716474cb086e834e310a4a1ced149e9c00f248527972cec5704c2a5b07b8b3dc38ecc4ebae97ddd87f3d8985",
 	)
 	t.Equal(
 		l512.FinalizeHex(),
-		"e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b"
+		"e718483d0ce769644e2e42c7bc15b4638e1f98b13b2044285632a803afa973ebde0ff244877ea60a4cb0432ce577c31beb009c5c2c49aa2e4eadb217ad8cc09b",
 	)
 
 	// Reset clears accumulated state and allows reuse
@@ -723,11 +723,11 @@ fun TestStreamingSha2NistVectors(t: ^testing.Test) {
 	t.Equal(l256.FinalizeHex(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
 	t.Equal(
 		l384.FinalizeHex(),
-		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
+		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
 	)
 	t.Equal(
 		l512.FinalizeHex(),
-		"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
+		"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
 	)
 
 	// Binary payload with NUL and non-UTF8 bytes
@@ -739,13 +739,13 @@ fun TestStreamingSha2NistVectors(t: ^testing.Test) {
 	r384.Update(raw)
 	t.Equal(
 		r384.FinalizeHex(),
-		"4b309c275a5057fa0bb32ac4e1a199bc264856c8f108ee80552fc9289581a3323ee9481c67eb230bf04a8ff671d05520"
+		"4b309c275a5057fa0bb32ac4e1a199bc264856c8f108ee80552fc9289581a3323ee9481c67eb230bf04a8ff671d05520",
 	)
 	var r512 = Sha512Hasher.New()
 	r512.Update(raw)
 	t.Equal(
 		r512.FinalizeHex(),
-		"42e63c02ab48449b7b883ac7dd7008cab5f5fded4a878ff5531282dd337e0b64a962a0b0e89619fe2a6cf33506929e7cc1b67b990c163274e66256da66ea4c5c"
+		"42e63c02ab48449b7b883ac7dd7008cab5f5fded4a878ff5531282dd337e0b64a962a0b0e89619fe2a6cf33506929e7cc1b67b990c163274e66256da66ea4c5c",
 	)
 }
 
@@ -755,7 +755,7 @@ fun TestStreamingSha2ChunkingFinalizeAndReset(t: ^testing.Test) {
 	let abc384 = "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7"
 	let abc512 = "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"
 	let lengths: List[I64] = [
-		0, 1, 55, 56, 63, 64, 65, 111, 112, 113, 127, 128, 129, 255, 256, 257, 600
+		0, 1, 55, 56, 63, 64, 65, 111, 112, 113, 127, 128, 129, 255, 256, 257, 600,
 	]
 	let chunkSizes: List[I64] = [1, 7, 64, 128, 277]
 	let empty: List[U8] = []
@@ -791,15 +791,15 @@ fun TestStreamingSha2ChunkingFinalizeAndReset(t: ^testing.Test) {
 			}
 			t.Assert(
 				EqualBytes(h256.Finalize(), one256),
-				"streaming SHA-256 mismatch at size ${lengths[li]} chunk ${cs}"
+				"streaming SHA-256 mismatch at size ${lengths[li]} chunk ${cs}",
 			)
 			t.Assert(
 				EqualBytes(h384.Finalize(), one384),
-				"streaming SHA-384 mismatch at size ${lengths[li]} chunk ${cs}"
+				"streaming SHA-384 mismatch at size ${lengths[li]} chunk ${cs}",
 			)
 			t.Assert(
 				EqualBytes(h512.Finalize(), one512),
-				"streaming SHA-512 mismatch at size ${lengths[li]} chunk ${cs}"
+				"streaming SHA-512 mismatch at size ${lengths[li]} chunk ${cs}",
 			)
 			// Repeated Finalize / FinalizeHex are non-destructive
 			t.Equal(h256.FinalizeHex(), BytesToHex(one256))
@@ -938,7 +938,7 @@ fun TestStreamingSha2ConsistentWithHmac(t: ^testing.Test) {
 	let expected: List[String] = [
 		"5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
 		"af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649",
-		"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"
+		"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737",
 	]
 	let keyShort = StringToBytes("Jefe")
 	let keyLong = RepeatByte(0xaa as U8, 131)
@@ -974,4 +974,210 @@ fun TestStreamingSha2ConsistentWithHmac(t: ^testing.Test) {
 	var o512 = Sha512Hasher.New()
 	o512.UpdateString("abc")
 	t.Equal(o512.FinalizeHex(), Sha512Hex("abc"))
+}
+
+@Test
+fun TestHmacEmptyKeyDataBoundariesAndVerifyTorture(t: ^testing.Test) {
+	let empty: List[U8] = []
+	let abc = StringToBytes("abc")
+
+	// Empty key and/or empty data golden vectors across SHA-224/256/384/512
+	t.Equal(HmacSha224Hex(empty, empty), "5ce14f72894662213e2748d2a6ba234b74263910cedde2f5a9271524")
+	t.Equal(HmacSha224Hex(empty, abc), "d473c456fa6aad72bbec9c6ad63ca92d8675caa0b7f451fa4b692081")
+	t.Equal(HmacSha224Hex(abc, empty), "707a2a97ae98d446d0b1ecaf7343858733d9aca1e82263637120b7a2")
+
+	t.Equal(HmacSha256Hex("", ""), "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad")
+	t.Equal(HmacSha256Hex("", "abc"), "fd7adb152c05ef80dccf50a1fa4c05d5a3ec6da95575fc312ae7c5d091836351")
+	t.Equal(HmacSha256Hex("abc", ""), "e2636077506729a8f61aff2441332e40e844a8ad44489efd80210ea6d1f51088")
+
+	t.Equal(
+		HmacSha384Hex("", ""),
+		"6c1f2ee938fad2e24bd91298474382ca218c75db3d83e114b3d4367776d14d3551289e75e8209cd4b792302840234adc",
+	)
+	t.Equal(
+		HmacSha384Hex("", "abc"),
+		"948f7c5caa500c31d7d4a0f52f3e3da7e33c8a9fe6ef528b8a9ac3e4adc4e24d908e6f40b737510e82354759dc5e9f06",
+	)
+	t.Equal(
+		HmacSha384Hex("abc", ""),
+		"e5b8b2c0cc59b3f2b8bca329f533c0cf9b215a90217dea4691db78efd1a157d6d8596cbdd472b66064714b884d29f12e",
+	)
+
+	t.Equal(
+		HmacSha512Hex("", ""),
+		"b936cee86c9f87aa5d3c6f2e84cb5a4239a5fe50480a6ec66b70ab5b1f4ac6730c6c515421b327ec1d69402e53dfb49ad7381eb067b338fd7b0cb22247225d47",
+	)
+	t.Equal(
+		HmacSha512Hex("", "abc"),
+		"29689f6b79a8dd686068c2eeae97fd8769ad3ba65cb5381f838358a8045a358ee3ba1739c689c7805e31734fb6072f87261d1256995370d55725cba00d10bdd0",
+	)
+	t.Equal(
+		HmacSha512Hex("abc", ""),
+		"f0bb5a8395f74fc817245d05bd52dd62e3d11e18ffedce431978c3751d1d94402ab0bc20054ac249f65296033568973b480f6fc1aa8a2065bbad410f4d5a94a4",
+	)
+
+	// Key length around exact block-size boundaries (63/64/65 and 127/128/129) across all 4 HMAC algs
+	let keyLens: List[I64] = [0, 1, 63, 64, 65, 127, 128, 129, 256]
+	let algs: List[HmacAlg] = [.Sha224, .Sha256, .Sha384, .Sha512]
+	let msg = StringToBytes("boundary-test-message")
+	for alg in algs {
+		for kl in keyLens {
+			let key = PatternBytes(kl)
+			let oneShot = Hmac(alg, key, msg)
+			let manual = ManualHmacWithPublicHashers(alg, key, msg)
+			t.Assert(EqualBytes(oneShot, manual), "one-shot vs manual mismatch")
+			var stream = HmacHasher.New(alg, key)
+			stream.Update(msg)
+			t.Assert(EqualBytes(stream.Finalize(), oneShot), "stream vs one-shot mismatch")
+			t.Assert(VerifyHmac(alg, key, msg, oneShot), "VerifyHmac must accept valid tag")
+
+			// Flip first, middle, last bit; truncate; extend; empty MAC
+			let flipFirst = SliceBytes(oneShot, 0, oneShot.Len())
+			flipFirst.Set(0, flipFirst[0] ^ (0x80 as U8))
+			t.Assert(!VerifyHmac(alg, key, msg, flipFirst), "first-byte bit flip must fail")
+
+			let flipMid = SliceBytes(oneShot, 0, oneShot.Len())
+			let mid = oneShot.Len() / 2
+			flipMid.Set(mid, flipMid[mid] ^ (0x04 as U8))
+			t.Assert(!VerifyHmac(alg, key, msg, flipMid), "middle-byte bit flip must fail")
+
+			let flipLast = SliceBytes(oneShot, 0, oneShot.Len())
+			flipLast.Set(oneShot.Len() - 1, flipLast[oneShot.Len() - 1] ^ (0x01 as U8))
+			t.Assert(!VerifyHmac(alg, key, msg, flipLast), "last-byte bit flip must fail")
+
+			t.Assert(!VerifyHmac(alg, key, msg, SliceBytes(oneShot, 0, oneShot.Len() - 1)), "truncated MAC must fail")
+			let ext = SliceBytes(oneShot, 0, oneShot.Len())
+			ext.Push(0 as U8)
+			t.Assert(!VerifyHmac(alg, key, msg, ext), "extended MAC must fail")
+			t.Assert(!VerifyHmac(alg, key, msg, empty), "empty MAC must fail")
+			stream.Zeroize()
+		}
+	}
+
+	// VerifySha224 / VerifySha224Bytes helpers
+	let mac224 = HmacSha224Bytes(StringToBytes("Jefe"), StringToBytes("what do ya want for nothing?"))
+	t.Assert(VerifySha224("Jefe", "what do ya want for nothing?", mac224), "VerifySha224 must succeed")
+	t.Assert(
+		VerifySha224Bytes(StringToBytes("Jefe"), StringToBytes("what do ya want for nothing?"), mac224),
+		"VerifySha224Bytes must succeed",
+	)
+	t.Assert(!VerifySha224("Wrong", "what do ya want for nothing?", mac224), "VerifySha224 wrong key must fail")
+}
+
+@Test
+fun TestVolatileZeroizeSecretHygiene(t: ^testing.Test) {
+	// Zeroize(List[U8]) clears every byte in place
+	let secret = PatternBytes(64)
+	Zeroize(secret)
+	var i: I64 = 0
+	for i < secret.Len() {
+		t.Equal(secret[i], 0 as U8)
+		i += 1
+	}
+
+	// HmacHasher.Zeroize() wipes key-derived inner/outer state across all 4 algs
+	let algs: List[HmacAlg] = [.Sha224, .Sha256, .Sha384, .Sha512]
+	let key = RepeatByte(0x5a as U8, 32)
+	let msg = StringToBytes("zeroize-secret-check")
+	for alg in algs {
+		var h = HmacHasher.New(alg, key)
+		h.Update(msg)
+		let beforeTag = h.Finalize()
+		t.Assert(VerifyHmac(alg, key, msg, beforeTag), "pre-zeroize tag must match")
+		h.Zeroize()
+		h.Update(msg)
+		let afterTag = h.Finalize()
+		t.Assert(!EqualBytes(beforeTag, afterTag), "post-zeroize hasher must not retain HMAC key")
+	}
+
+	// Blake2sHasher.Zeroize() clears stored MAC keyBlock and state
+	let bkey = RangeBytes(1, 33)
+	match Blake2sHasher.NewKeyed(bkey, 32) {
+		.Ok(khInit) => {
+			var kh = khInit
+			kh.UpdateString("msg")
+			let beforeMac = kh.Finalize()
+			kh.Zeroize()
+			kh.Reset()
+			kh.UpdateString("msg")
+			let afterMac = kh.Finalize()
+			t.Assert(!EqualBytes(beforeMac, afterMac), "post-zeroize Blake2sHasher must not retain MAC key")
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+}
+
+@When(BuildTarget.HAS_THREADS)
+@Test
+fun TestHmacConcurrentRaceStress(t: ^testing.Test) {
+	let key = RepeatByte(0xaa as U8, 131)
+	let msg = StringToBytes("This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm.")
+	let exp224 = "3a854166ac5d9f023f54d517d0b39dbd946770db9c2b95c9f6f565d1"
+	let exp256 = "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2"
+	let exp384 = "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e"
+	let exp512 = "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58"
+	let ikm = RepeatByte(0x0b as U8, 22)
+	let salt = MustHex(t, "000102030405060708090a0b0c")
+	let info = MustHex(t, "f0f1f2f3f4f5f6f7f8f9")
+	let expHkdf256 = "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+	let expHkdf512 = "832390086cda71fb47625bb5ceb168e4c8e26a1a16ed34d9fc7fe92c1481579338da362cb8d9f925d7cb"
+
+	let workers: I64 = 8
+	let iters: I64 = 60
+	let tasks: List[Task[I64]] = []
+	var w: I64 = 0
+	for w < workers {
+		let k = key
+		let m = msg
+		let ik = ikm
+		let sa = salt
+		let inf = info
+		tasks.Push(spawn {
+			var failures: I64 = 0
+			var i: I64 = 0
+			for i < iters {
+				if HmacSha224Hex(k, m) != exp224 {
+					failures += 1
+				}
+				let m256 = HmacSha256Bytes(k, m)
+				if BytesToHex(m256) != exp256 || !VerifySha256Bytes(k, m, m256) {
+					failures += 1
+				}
+				let m384 = HmacSha384Bytes(k, m)
+				if BytesToHex(m384) != exp384 || !VerifySha384Bytes(k, m, m384) {
+					failures += 1
+				}
+				let m512 = HmacSha512Bytes(k, m)
+				if BytesToHex(m512) != exp512 || !VerifySha512Bytes(k, m, m512) {
+					failures += 1
+				}
+				var sh = HmacHasher.New(.Sha512, k)
+				sh.Update(m)
+				if BytesToHex(sh.Finalize()) != exp512 {
+					failures += 1
+				}
+				sh.Zeroize()
+				match HkdfSha256(ik, sa, inf, 42) {
+					.Ok(okm) => if BytesToHex(okm) != expHkdf256 {
+						failures += 1
+					}
+					.Err(_) => failures += 1
+				}
+				match HkdfSha512(ik, sa, inf, 42) {
+					.Ok(okm) => if BytesToHex(okm) != expHkdf512 {
+						failures += 1
+					}
+					.Err(_) => failures += 1
+				}
+				i += 1
+			}
+			failures
+		})
+		w += 1
+	}
+	var totalFailures: I64 = 0
+	for task in tasks {
+		totalFailures += task.Join()
+	}
+	t.Equal(totalFailures, 0)
 }
