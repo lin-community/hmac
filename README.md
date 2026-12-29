@@ -1,3 +1,5 @@
+> [!WARNING] **Deprecated** — This package has been retired and is no longer maintained. Please migrate to the official standard library modules **`std.crypto`** and **`std.hash`** shipped with Lin.
+
 # hmac
 
 Pure-Lin SHA-224/256/384/512, MD5, BLAKE2s (RFC 7693), HMAC (RFC 2104 / RFC 2202 / RFC 4231), constant-time MAC verification, and HKDF (RFC 5869) key derivation for the [Lin](https://github.com/linlang-dev/lin) programming language.
